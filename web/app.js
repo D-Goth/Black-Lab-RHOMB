@@ -21,12 +21,13 @@ const icone = (nom) => {
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
   svg.setAttribute("class", "i");
   svg.setAttribute("aria-hidden", "true");
-  use.setAttribute("href", `#${nom}`);
+  use.setAttribute("href", `#i-${nom}`);
   svg.append(use);
   return svg;
 };
 const bouton = (classe, nom, action) => {
   const b = document.createElement("button");
+  b.type = "button";
   b.className = classe;
   if (nom) b.title = nom;
   if (nom) b.setAttribute("aria-label", nom);
