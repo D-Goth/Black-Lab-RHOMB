@@ -1,0 +1,215 @@
+import ctypes
+import functools
+import glob
+import http.server
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from ctypes import wintypes
+
+import psutil
+from PIL import ImageGrab
+from playwright.sync_api import sync_playwright
+
+ICI = pathlib.Path(__file__).resolve().parent
+SORTIE = pathlib.Path("essai")
+SORTIE.mkdir(exist_ok=True)
+EXE = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Black-Lab RHOMB" / "rhomb.exe"
+SITES = ["https://black-lab.fr", "https://github.com/D-Goth", "https://v2.tauri.app"]
+u32 = ctypes.windll.user32
+u32.SetProcessDPIAware()
+resume, echecs = [], []
+
+
+def noter(texte):
+    print(texte, flush=True)
+    resume.append(texte)
+
+
+def verifier(condition, message):
+    noter(f"- {'✅' if condition else '❌'} {message}")
+    if not condition:
+        echecs.append(message)
+
+
+def attendre(condition, message, duree=40):
+    fin = time.time() + duree
+    while time.time() < fin:
+        try:
+            if valeur := condition():
+                return valeur
+        except Exception:
+            pass
+        time.sleep(0.4)
+    verifier(False, message)
+    return None
+
+
+def capture(nom):
+    time.sleep(1)
+    ImageGrab.grab().save(SORTIE / f"{nom}.png")
+
+
+def fenetres():
+    trouvees = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def voir(h, _):
+        if u32.IsWindowVisible(h):
+            t = ctypes.create_unicode_buffer(300)
+            u32.GetWindowTextW(h, t, 300)
+            r = wintypes.RECT()
+            u32.GetWindowRect(h, ctypes.byref(r))
+            pid = wintypes.DWORD()
+            u32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            trouvees.append((h, t.value, r.right - r.left, r.bottom - r.top, pid.value))
+        return True
+
+    u32.EnumWindows(voir, 0)
+    return trouvees
+
+
+def famille(pid):
+    p = psutil.Process(pid)
+    return [p, *p.children(recursive=True)]
+
+
+def memoire(pid):
+    total = nombre = 0
+    for p in famille(pid):
+        try:
+            total += p.memory_full_info().uss
+            nombre += 1
+        except psutil.Error:
+            pass
+    return round(total / 1048576), nombre
+
+
+def arreter(pid):
+    for p in reversed(famille(pid)):
+        try:
+            p.kill()
+        except psutil.Error:
+            pass
+    time.sleep(2)
+
+
+class Muet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 8931), functools.partial(Muet, directory=str(ICI / "pages")))
+threading.Thread(target=serveur.serve_forever, daemon=True).start()
+LOCAL = "http://127.0.0.1:8931"
+
+installeur = glob.glob("src-tauri/target/release/bundle/nsis/*-setup.exe")[0]
+subprocess.run([installeur, "/S"], check=True, timeout=180)
+noter(f"## R.H.O.M.B. sous Windows\n\nInstallateur : {os.path.getsize(installeur) / 1048576:.1f} Mo · programme : {EXE.stat().st_size / 1048576:.1f} Mo\n")
+
+environnement = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=9222"}
+app = subprocess.Popen([str(EXE), f"{LOCAL}/un.html", f"{LOCAL}/deux.html", f"{LOCAL}/video.html"], env=environnement)
+
+with sync_playwright() as pw:
+    navigateur = attendre(lambda: pw.chromium.connect_over_cdp("http://127.0.0.1:9222"), "connexion à l'application")
+    if not navigateur:
+        capture("echec")
+        sys.exit(1)
+
+    def pages():
+        return [p for c in navigateur.contexts for p in c.pages]
+
+    def trouver(bout):
+        return attendre(lambda: next((p for p in pages() if bout in p.url), None), f"page {bout} introuvable")
+
+    cadre = trouver("tauri.localhost")
+    video = trouver("video.html")
+    un = trouver("un.html")
+
+    noter("### Onglets")
+    attendre(lambda: cadre.locator(".onglet").count() == 3, "trois onglets dans la colonne")
+    verifier(cadre.locator(".onglet").count() == 3, "trois onglets dans une seule fenêtre")
+    grandes = [f for f in fenetres() if f[4] == app.pid and f[2] > 300]
+    verifier(len(grandes) == 1, "une seule fenêtre Windows")
+    capture("1-onglets")
+
+    noter("### Isolation des pages")
+    essai = "async()=>{try{await window.__TAURI_INTERNALS__.invoke('etat');return 'ouvert'}catch(e){return 'refus : '+e}}"
+    reponse = un.evaluate(essai)
+    verifier(reponse.startswith("refus"), f"une page ne peut pas commander l'application ({reponse[:80]})")
+    un.evaluate("()=>{location.href='http://tauri.localhost/index.html'}")
+    time.sleep(2)
+    verifier("un.html" in un.url, "une page ne peut pas ouvrir l'interface à sa place")
+
+    noter("### Vidéo détachée")
+    video.evaluate("()=>{const v=document.querySelector('video');v.muted=false;return v.play().catch(()=>{v.muted=true;return v.play()})}")
+    etat = lambda: video.evaluate("()=>{const v=document.querySelector('video');return{pip:!!document.pictureInPictureElement,t:v.currentTime,pause:v.paused,muet:v.muted}}")
+    cadre.click("#detacher")
+    verifier(bool(attendre(lambda: etat()["pip"], "vidéo détachée par le bouton", 10)), "le bouton détache la vidéo")
+    cadre.click("#onglets .onglet:nth-child(2) .va")
+    time.sleep(2)
+    t1 = etat()["t"]
+    time.sleep(2)
+    fin = etat()
+    verifier(fin["pip"] and not fin["pause"] and fin["t"] > t1, "la lecture continue quand on change d'onglet")
+    capture("2-video-detachee")
+    noter("  Fenêtres : " + ", ".join(f"« {f[1]} » {f[2]}×{f[3]}" for f in fenetres() if f[2] > 100 and f[1]))
+    cadre.click("#onglets .onglet:nth-child(3) .va")
+    cadre.click("#detacher")
+    time.sleep(1.5)
+    verifier(not etat()["pip"], "le bouton ramène la vidéo dans son onglet")
+    noter(f"  Son actif pendant l'essai : {'non' if etat()['muet'] else 'oui'}")
+    video.evaluate("()=>{const v=document.querySelector('video');v.muted=false;v.play()}")
+    cadre.click("#onglets .onglet:nth-child(1) .va")
+    time.sleep(2.5)
+    verifier(etat()["pip"], "elle se détache toute seule en changeant d'onglet")
+
+    noter("### Verre fumé")
+    cadre.click("#nouveau")
+    time.sleep(1)
+    verifier(cadre.evaluate("()=>!document.querySelector('#papier').hidden && document.querySelector('#papier').naturalWidth>0"), "le fond d'écran est lu et flouté")
+    capture("3-nouvel-onglet")
+    cadre.click("#vers-reglages")
+    cadre.click("#themes button:nth-child(4)")
+    capture("4-reglages-nacre")
+    cadre.click("#themes button:nth-child(1)")
+    time.sleep(1)
+arreter(app.pid)
+
+noter("### Mémoire (trois mêmes sites, 25 s après l'ouverture)\n")
+mesures = {}
+app = subprocess.Popen([str(EXE), *SITES], env=environnement)
+time.sleep(25)
+mesures["R.H.O.M.B."] = memoire(app.pid)
+capture("5-sites")
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    cadre = next(p for c in navigateur.contexts for p in c.pages if "tauri.localhost" in p.url)
+    for rang in (1, 2):
+        cadre.evaluate(f"()=>document.querySelector('#onglets .onglet:nth-child({rang}) .dodo').click()")
+    time.sleep(8)
+    verifier(cadre.locator(".onglet.veille").count() == 2, "deux onglets mis en veille")
+    mesures["R.H.O.M.B., deux onglets en veille"] = memoire(app.pid)
+    cadre.click("#onglets .onglet:nth-child(1) .va")
+    verifier(bool(attendre(lambda: any("black-lab.fr" in p.url for c in navigateur.contexts for p in c.pages), "réveil d'un onglet", 15)), "un onglet en veille se rouvre au clic")
+arreter(app.pid)
+
+edge = next(p for p in (pathlib.Path(os.environ[v]) / "Microsoft/Edge/Application/msedge.exe" for v in ("ProgramFiles(x86)", "ProgramFiles")) if p.exists())
+profil = tempfile.mkdtemp()
+app = subprocess.Popen([str(edge), f"--user-data-dir={profil}", "--no-first-run", "--no-default-browser-check", *SITES])
+time.sleep(25)
+mesures["Edge, profil neuf"] = memoire(app.pid)
+capture("6-edge")
+arreter(app.pid)
+noter("| Navigateur | Mémoire privée | Processus |\n| --- | --- | --- |")
+for nom, (mo, n) in mesures.items():
+    noter(f"| {nom} | {mo} Mo | {n} |")
+
+if chemin := os.environ.get("GITHUB_STEP_SUMMARY"):
+    pathlib.Path(chemin).write_text("\n".join(resume), encoding="utf-8")
+(SORTIE / "resume.md").write_text("\n".join(resume), encoding="utf-8")
+sys.exit(1 if echecs else 0)

@@ -1,0 +1,120 @@
+mod adresse;
+mod commandes;
+mod erreurs;
+mod fond;
+mod onglets;
+mod pages;
+mod reglages;
+mod video;
+
+use pages::{CADRE, Etat, FENETRE};
+use serde::Serialize;
+use tauri::webview::WebviewBuilder;
+use tauri::window::WindowBuilder;
+use tauri::{
+    App, AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, WebviewUrl,
+    Window, WindowEvent,
+};
+
+const LARGEUR: f64 = 1360.0;
+const HAUTEUR: f64 = 840.0;
+
+// [APP-01]
+#[derive(Clone, Serialize)]
+pub struct Place {
+    x: f64,
+    y: f64,
+    largeur: f64,
+    hauteur: f64,
+    agrandie: bool,
+}
+
+impl Place {
+    fn de(fenetre: &Window) -> Option<Self> {
+        let ecran = fenetre.current_monitor().ok()??;
+        let echelle = ecran.scale_factor();
+        let coin = fenetre.inner_position().ok()?;
+        Some(Self {
+            x: f64::from(coin.x - ecran.position().x) / echelle,
+            y: f64::from(coin.y - ecran.position().y) / echelle,
+            largeur: f64::from(ecran.size().width) / echelle,
+            hauteur: f64::from(ecran.size().height) / echelle,
+            agrandie: fenetre.is_maximized().unwrap_or(false),
+        })
+    }
+}
+
+// [APP-02]
+fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let dossier = app.path().app_config_dir()?;
+    app.manage(Etat::nouveau(dossier.join("reglages.json")));
+    let fenetre = WindowBuilder::new(app, FENETRE)
+        .title("R.H.O.M.B.")
+        .inner_size(LARGEUR, HAUTEUR)
+        .min_inner_size(760.0, 480.0)
+        .center()
+        .decorations(false)
+        .shadow(true)
+        .build()?;
+    let cadre = WebviewBuilder::new(CADRE, WebviewUrl::App("index.html".into()))
+        .auto_resize()
+        .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
+    let taille = fenetre
+        .inner_size()?
+        .to_logical::<f64>(fenetre.scale_factor()?);
+    fenetre.add_child(
+        cadre,
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(taille.width, taille.height),
+    )?;
+    let poignee = app.handle().clone();
+    tauri::async_runtime::spawn_blocking(move || ouvrir_demandees(poignee));
+    Ok(())
+}
+
+// [APP-03]
+fn ouvrir_demandees(app: AppHandle) {
+    let moteur = app.state::<Etat>().lire().reglages.moteur;
+    for texte in std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .take(20)
+    {
+        if let Some(url) = adresse::interpreter(&texte, moteur)
+            && let Err(e) = pages::ouvrir(&app, url)
+        {
+            eprintln!("R.H.O.M.B. : {e}");
+        }
+    }
+}
+
+pub fn lancer() -> tauri::Result<()> {
+    tauri::Builder::default()
+        .setup(installer)
+        .on_window_event(|fenetre, evenement| {
+            if matches!(evenement, WindowEvent::Moved(_) | WindowEvent::Resized(_))
+                && let Some(place) = Place::de(fenetre)
+            {
+                let _ = fenetre.emit_to(EventTarget::webview(CADRE), "place", place);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commandes::etat,
+            commandes::ouvrir,
+            commandes::activer,
+            commandes::fermer,
+            commandes::naviguer,
+            commandes::historique,
+            commandes::recharger,
+            commandes::endormir,
+            commandes::zone,
+            commandes::interne,
+            commandes::video,
+            commandes::fenetre,
+            commandes::fond,
+            commandes::place,
+            commandes::reglages,
+            commandes::regler,
+        ])
+        .run(tauri::generate_context!())
+}

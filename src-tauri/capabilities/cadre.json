@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "cadre",
+  "description": "Droits de l'interface seule ; les onglets n'en ont aucun",
+  "webviews": ["cadre"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "allow-etat", "allow-ouvrir", "allow-activer", "allow-fermer", "allow-naviguer",
+    "allow-historique", "allow-recharger", "allow-endormir", "allow-zone", "allow-interne",
+    "allow-video", "allow-fenetre", "allow-fond", "allow-place", "allow-reglages", "allow-regler"
+  ]
+}

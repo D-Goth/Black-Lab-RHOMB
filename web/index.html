@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>R.H.O.M.B.</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg hidden><symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol><symbol id="croix" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol><symbol id="arriere" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol><symbol id="avant" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol><symbol id="recharger" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.500 0 4.900 1 6.700 2.700L21 8M21 3v5h-5"/></symbol><symbol id="video" viewBox="0 0 24 24"><path d="M21 10V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M13 14h9v7h-9z"/></symbol><symbol id="reduire" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol><symbol id="agrandir" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol><symbol id="lune" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol><symbol id="reglages" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol><symbol id="loupe" viewBox="0 0 24 24"><path d="M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M21 21l-4.300-4.300"/></symbol></svg>
+<div id="decor" aria-hidden="true"><img id="papier" alt="" hidden></div>
+<div id="teinte" aria-hidden="true"></div>
+<div id="nacre" aria-hidden="true" hidden></div>
+<aside aria-label="Onglets">
+<div class="marque" data-tauri-drag-region><svg class="logo" viewBox="100 130 824 764" aria-hidden="true"><path class="la" d="M125 712 290 288 645 150 438 610Z"/><path class="lb" d="M899 312 734 736 379 874 586 414Z"/><path class="lf" d="M622 270 402 754"/></svg><b>R.H.O.M.B.</b></div>
+<div class="tete"><h2>Onglets</h2><button id="nouveau" class="ib " aria-label="Nouvel onglet" title="Nouvel onglet"><svg class="i" aria-hidden="true"><use href="#plus"/></svg></button></div>
+<div id="onglets"></div>
+<button id="vers-reglages" class="ligne-menu"><svg class="i" aria-hidden="true"><use href="#reglages"/></svg>Réglages</button>
+</aside>
+<header data-tauri-drag-region>
+<button id="arriere" class="ib " aria-label="Page précédente" title="Page précédente"><svg class="i" aria-hidden="true"><use href="#arriere"/></svg></button><button id="avant" class="ib " aria-label="Page suivante" title="Page suivante"><svg class="i" aria-hidden="true"><use href="#avant"/></svg></button><button id="recharger" class="ib " aria-label="Recharger" title="Recharger"><svg class="i" aria-hidden="true"><use href="#recharger"/></svg></button>
+<form id="barre"><input id="adresse" aria-label="Adresse ou recherche" placeholder="Rechercher ou saisir une adresse" autocomplete="off" spellcheck="false"><button id="detacher" class="ib " aria-label="Détacher la vidéo" title="Détacher la vidéo"><svg class="i" aria-hidden="true"><use href="#video"/></svg></button></form>
+<span class="trait"></span>
+<button id="reduire" class="ib " aria-label="Réduire" title="Réduire"><svg class="i" aria-hidden="true"><use href="#reduire"/></svg></button><button id="agrandir" class="ib " aria-label="Agrandir" title="Agrandir"><svg class="i" aria-hidden="true"><use href="#agrandir"/></svg></button><button id="quitter" class="ib " aria-label="Fermer la fenêtre" title="Fermer la fenêtre"><svg class="i" aria-hidden="true"><use href="#croix"/></svg></button>
+</header>
+<main id="page">
+<section id="accueil" hidden>
+<form id="chercher"><svg class="i" aria-hidden="true"><use href="#loupe"/></svg><input id="question" aria-label="Rechercher" placeholder="Rechercher ou saisir une adresse" autocomplete="off" spellcheck="false"></form>
+<div id="losanges"></div>
+</section>
+<section id="reglages" hidden>
+<div class="colonne">
+<h1>Réglages</h1>
+<h2>Couleurs</h2>
+<div class="bloc">
+<div class="ligne"><span>Thème</span><span id="themes" class="choix"></span></div>
+<div class="ligne"><span>Accent</span><span id="accent" class="pastilles"></span></div>
+<div class="ligne"><span>Teinte du verre</span><span id="teintes" class="pastilles"></span></div>
+</div>
+<h2>Verre</h2>
+<div class="bloc">
+<label class="ligne"><span>Effet de verre<small>Le fond d'écran se devine derrière la fenêtre, jamais derrière les pages.</small></span><input type="checkbox" role="switch" data-regle="verre"></label>
+<label class="ligne"><span>Dureté<small>De transparent à opaque.</small></span><input type="range" data-regle="durete" min="20" max="100"><output></output></label>
+<label class="ligne"><span>Flou<small>De net à très diffus.</small></span><input type="range" data-regle="flou" min="0" max="50"><output></output></label>
+<label class="ligne"><span>Arrondi<small>Coins des menus et des onglets.</small></span><input type="range" data-regle="arrondi" min="0" max="32"><output></output></label>
+</div>
+<h2>Navigation</h2>
+<div class="bloc">
+<label class="ligne"><span>Moteur de recherche</span><select data-regle="moteur"><option value="duckduckgo">DuckDuckGo</option><option value="qwant">Qwant</option><option value="startpage">Startpage</option><option value="google">Google</option></select></label>
+<label class="ligne"><span>Détacher la vidéo en changeant d'onglet<small>La vidéo en cours continue dans une petite fenêtre, toujours visible.</small></span><input type="checkbox" role="switch" data-regle="video_auto"></label>
+</div>
+</div>
+</section>
+</main>
+<div id="message" role="status" hidden></div>
+</body>
+</html>
