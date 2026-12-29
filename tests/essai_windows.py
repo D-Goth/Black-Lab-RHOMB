@@ -1,5 +1,6 @@
 import base64
 import ctypes
+import faulthandler
 import functools
 import glob
 import http.server
@@ -28,6 +29,7 @@ SITES = ["https://black-lab.fr", "https://github.com/D-Goth", "https://v2.tauri.
 u32 = ctypes.windll.user32
 u32.SetProcessDPIAware()
 resume, echecs = [], []
+faulthandler.dump_traceback_later(480, exit=True)
 
 
 def noter(texte):
@@ -281,7 +283,7 @@ with sync_playwright() as pw:
     liste = next(p for p in vues if "results" in p.url)
     verifier(bool(attendre(lambda: liste.locator("ytd-video-renderer").count() > 3, "liste de vidéos", 30)), "YouTube affiche les vidéos")
     film = next(p for p in vues if "watch" in p.url)
-    film.evaluate("()=>document.querySelector('video')?.play().catch(()=>0)")
+    film.evaluate("()=>{document.querySelector('video')?.play().catch(()=>0)}")
     time.sleep(6)
     noter("  Lecture : " + str(film.evaluate("()=>{const v=document.querySelector('video');return v?`${v.currentTime.toFixed(1)} s, état ${v.readyState}`:'pas de lecteur'}")) + " · " + film.title()[:80])
     capture("7-youtube")
