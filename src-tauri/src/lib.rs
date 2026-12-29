@@ -4,10 +4,11 @@ mod erreurs;
 mod fond;
 mod onglets;
 mod pages;
+mod protection;
 mod reglages;
 mod video;
 
-use pages::{CADRE, Etat, FENETRE, MOTEUR};
+use pages::{CADRE, Etat, FENETRE};
 use serde::Serialize;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
@@ -47,7 +48,9 @@ impl Place {
 // [APP-02]
 fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let dossier = app.path().app_config_dir()?;
-    app.manage(Etat::nouveau(dossier.join("reglages.json")));
+    let etat = Etat::nouveau(dossier.join("reglages.json"));
+    let moteur = protection::options(etat.smartscreen_au_depart);
+    app.manage(etat);
     let (largeur, hauteur) = app.primary_monitor()?.map_or((LARGEUR, HAUTEUR), |e| {
         let ecran = e.work_area().size.to_logical::<f64>(e.scale_factor());
         (
@@ -64,7 +67,7 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .shadow(true)
         .build()?;
     let cadre = WebviewBuilder::new(CADRE, WebviewUrl::App("index.html".into()))
-        .additional_browser_args(MOTEUR)
+        .additional_browser_args(moteur)
         .auto_resize()
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
     let taille = fenetre

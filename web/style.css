@@ -46,6 +46,7 @@ h2{margin:0;font-size:13px;font-weight:600;opacity:.85}
 .onglet:hover .petit,.onglet:focus-within .petit,.onglet.actif .clore,.onglet.veille .dodo{opacity:1}
 .onglet.actif .dodo{display:none}
 .ligne-menu{height:44px;padding:0 10px;display:flex;align-items:center;gap:12px;border-radius:var(--r);flex:none}
+.ligne-menu span{flex:1}
 header{display:flex;align-items:center;gap:4px;padding-right:8px}
 .ib{width:42px;height:42px;display:grid;place-items:center;border-radius:var(--r);flex:none}
 .ib:disabled{opacity:.4}

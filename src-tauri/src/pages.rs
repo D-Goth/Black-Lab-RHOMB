@@ -1,6 +1,7 @@
 use crate::adresse;
 use crate::erreurs::{Erreur, Resultat};
 use crate::onglets::Onglets;
+use crate::protection;
 use crate::reglages::Reglages;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -14,8 +15,6 @@ use url::Url;
 
 pub const FENETRE: &str = "principale";
 pub const CADRE: &str = "cadre";
-// [PAG-10]
-pub const MOTEUR: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 // [PAG-01]
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -55,18 +54,22 @@ pub struct Interieur {
 pub struct Etat {
     interieur: Mutex<Interieur>,
     pub fichier: PathBuf,
+    pub smartscreen_au_depart: bool,
 }
 
 impl Etat {
     pub fn nouveau(fichier: PathBuf) -> Self {
+        let reglages = Reglages::charger(&fichier);
+        let smartscreen_au_depart = reglages.smartscreen;
         let interieur = Interieur {
-            reglages: Reglages::charger(&fichier),
+            reglages,
             interne: Some("accueil".into()),
             ..Default::default()
         };
         Self {
             interieur: Mutex::new(interieur),
             fichier,
+            smartscreen_au_depart,
         }
     }
 
@@ -109,10 +112,15 @@ pub fn page(app: &AppHandle, id: u32) -> Resultat<Webview> {
 // [PAG-04]
 fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
     let fenetre = app.get_window(FENETRE).ok_or(Erreur::Onglet)?;
-    let zone = app.state::<Etat>().lire().zone;
+    let etat = app.state::<Etat>();
+    let depart = etat.smartscreen_au_depart;
+    let (zone, smartscreen) = {
+        let i = etat.lire();
+        (i.zone, i.reglages.smartscreen)
+    };
     let (pour_titre, pour_page, pour_lien) = (app.clone(), app.clone(), app.clone());
     let vue = WebviewBuilder::new(etiquette(id), WebviewUrl::External(url))
-        .additional_browser_args(MOTEUR)
+        .additional_browser_args(protection::options(depart))
         .zoom_hotkeys_enabled(true)
         .disable_drag_drop_handler()
         .on_navigation(adresse::permise)
@@ -138,7 +146,10 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
             }
             NewWindowResponse::Deny
         });
-    fenetre.add_child(vue, zone.position(), zone.taille())?;
+    let vue = fenetre.add_child(vue, zone.position(), zone.taille())?;
+    if !smartscreen {
+        protection::regler(&vue, false)?;
+    }
     Ok(())
 }
 

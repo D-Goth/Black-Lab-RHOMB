@@ -1,7 +1,11 @@
 "use strict";
+// [UII-13]
+Object.freeze(Object.prototype);
 const $ = (id) => document.getElementById(id);
-const { invoke } = window.__TAURI__.core;
-const { listen } = window.__TAURI__.event;
+const pont = window.__TAURI_INTERNALS__;
+const invoke = (nom, options) => pont.invoke(nom, options);
+const listen = (event, suite) =>
+  invoke("plugin:event|listen", { event, target: { kind: "Any" }, handler: pont.transformCallback(suite) });
 const racine = document.documentElement;
 let etat = { liste: [], actif: null, interne: "accueil" };
 let regles = null;
@@ -209,7 +213,9 @@ const changer = (nouveau) => {
   regles = { ...regles, ...nouveau };
   peindre();
   clearTimeout(differe);
-  differe = setTimeout(() => demander("regler", { reglages: regles }), 250);
+  differe = setTimeout(async () => {
+    if (await demander("regler", { reglages: regles })) dire("SmartScreen sera actif au prochain démarrage.");
+  }, 250);
 };
 for (const champ of document.querySelectorAll("[data-regle]")) {
   champ.oninput = () =>

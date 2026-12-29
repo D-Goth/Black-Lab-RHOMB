@@ -16,6 +16,7 @@ pub struct Reglages {
     pub arrondi: u8,
     pub moteur: Moteur,
     pub video_auto: bool,
+    pub smartscreen: bool,
 }
 
 impl Default for Reglages {
@@ -30,6 +31,7 @@ impl Default for Reglages {
             arrondi: 20,
             moteur: Moteur::default(),
             video_auto: true,
+            smartscreen: true,
         }
     }
 }

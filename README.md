@@ -21,6 +21,8 @@ Blocage des publicités et des traqueurs, refus automatique des cookies, favoris
 
 ## Vie privée
 
+**Microsoft Defender SmartScreen** est actif au premier lancement : il avertit des sites et des téléchargements dangereux, et envoie pour cela des informations à Microsoft ([déclaration de confidentialité](https://aka.ms/privacy)). L'interrupteur se trouve en bas de la colonne des onglets.
+
 R.H.O.M.B. n'a ni compte, ni publicité, ni télémétrie. Les pages sont affichées par **WebView2**, le moteur de Microsoft Edge fourni avec Windows, qui a son propre comportement réseau : il n'a pas encore été mesuré ici.
 
 ## Construire

@@ -4,12 +4,10 @@
   "identifier": "fr.black-lab.rhomb",
   "build": { "frontendDist": "../web" },
   "app": {
-    "withGlobalTauri": true,
     "windows": [],
     "security": {
       "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
-      "dangerousDisableAssetCspModification": ["style-src"],
-      "freezePrototype": true
+      "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
   "bundle": {

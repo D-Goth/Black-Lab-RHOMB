@@ -151,12 +151,12 @@ pub fn fenetre(webview: Webview, action: String) -> Resultat<()> {
 
 ### CMD-09
 
-Vérifie puis enregistre les réglages. Rien n'est changé en mémoire si l'écriture échoue.
+Vérifie puis enregistre les réglages. Rien n'est changé en mémoire si l'écriture échoue. Répond `true` si SmartScreen attend un redémarrage pour être actif.
 
 `src-tauri/src/commandes.rs`
 
 ```rust
-pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<()> {
+pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<bool> {
 ```
 
 ## ERR
@@ -337,14 +337,26 @@ Ferme la vue de l'onglet et garde son adresse et son titre : la mémoire est ren
 pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
 ```
 
-### PAG-10
+## PRO
 
-Options de WebView2, identiques pour toutes les vues (le moteur l'exige). Ce sont celles de Tauri, sans la lecture automatique : un site ne lance pas de son avant un geste de l'utilisateur. SmartScreen est coupé, comme par défaut dans Tauri.
+### PRO-01
 
-`src-tauri/src/pages.rs`
+Options de WebView2, identiques pour toutes les vues pendant une session (le moteur l'exige). Ce sont celles de Tauri, sans la lecture automatique du son. SmartScreen n'est retiré du moteur que si l'utilisateur l'avait coupé avant le démarrage : même la première page ouverte n'est alors pas vérifiée.
+
+`src-tauri/src/protection.rs`
 
 ```rust
-pub const MOTEUR: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+pub fn options(smartscreen: bool) -> &'static str {
+```
+
+### PRO-02
+
+Active ou coupe SmartScreen dans une vue, à partir de la prochaine page. Le moteur le laisse actif tant qu'une seule vue le demande : la commande `[CMD-09]` passe donc sur toutes, interface comprise.
+
+`src-tauri/src/protection.rs`
+
+```rust
+pub fn regler(vue: &Webview, smartscreen: bool) -> Resultat<()> {
 ```
 
 ## REG
@@ -571,6 +583,16 @@ Démarrage de l'interface.
 
 ```js
 const demarrer = async () => {
+```
+
+### UII-13
+
+Gèle le prototype commun, pour l'interface seulement. L'option `freezePrototype` de Tauri le gelait aussi dans les pages web, ce qui empêchait YouTube de charger. L'API complète de Tauri n'est plus injectée non plus : l'interface parle directement au pont interne.
+
+`web/app.js`
+
+```js
+Object.freeze(Object.prototype);
 ```
 
 ## VID

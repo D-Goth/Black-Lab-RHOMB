@@ -1,6 +1,7 @@
 use crate::adresse;
 use crate::erreurs::{Erreur, Resultat};
 use crate::pages::{self, CADRE, Etat, FENETRE, Instantane, Zone};
+use crate::protection;
 use crate::reglages::Reglages;
 use crate::video::{self, Mode};
 use crate::{Place, fond as papier};
@@ -174,10 +175,19 @@ pub fn reglages(webview: Webview) -> Resultat<Reglages> {
 
 // [CMD-09]
 #[tauri::command(async)]
-pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<()> {
+pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<bool> {
     let app = garde(&webview)?;
     let etat = app.state::<Etat>();
     reglages.enregistrer(&etat.fichier)?;
-    etat.lire().reglages = reglages;
-    Ok(())
+    let voulu = reglages.smartscreen;
+    let change = {
+        let mut i = etat.lire();
+        std::mem::replace(&mut i.reglages, reglages).smartscreen != voulu
+    };
+    if change {
+        for vue in app.webviews().values() {
+            protection::regler(vue, voulu)?;
+        }
+    }
+    Ok(change && voulu && !etat.smartscreen_au_depart)
 }
