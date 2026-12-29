@@ -116,7 +116,7 @@ main section{position:absolute;inset:0;border-radius:var(--rg);background:var(--
 h1{margin:0;font-size:22px;font-weight:700}
 #reglages h2{margin:18px 0 8px 2px}
 .bloc{padding:0 16px;border-radius:var(--rg);background:var(--doux)}
-.ligne{min-height:58px;display:flex;align-items:center;gap:24px;font-weight:500}
+.ligne{min-height:58px;padding:8px 0;display:flex;align-items:center;gap:24px;font-weight:500}
 .ligne+.ligne{border-top:1px solid var(--bord)}
 .ligne>span:first-child{flex:1}
 small{display:block;font-size:13px;font-weight:400;opacity:.82}
@@ -136,5 +136,5 @@ input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:
 input[type=checkbox]:checked{background:var(--accent)}
 input[type=checkbox]:checked::after{left:21px}
 #message{position:fixed;left:12px;bottom:66px;width:244px;padding:12px 16px;border-radius:var(--rg);background:color-mix(in srgb,var(--teinte) 92%,var(--texte));border:1px solid var(--bord);z-index:5}
-@media(max-width:1000px){#losanges{zoom:.8}#reglages nav{width:180px}#reglages .colonne{padding:22px 18px}}
+@media(max-width:1000px){#losanges{zoom:.8}#reglages nav{width:180px}#reglages .colonne{padding:22px 18px}.ligne:has(.champ){flex-wrap:wrap;gap:10px}.ligne:has(.champ)>span{flex-basis:100%}#reglages .ligne .champ{width:100%}#etat-proxy{min-width:120px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
