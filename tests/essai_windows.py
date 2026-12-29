@@ -4,6 +4,7 @@ import functools
 import glob
 import http.server
 import io
+import json
 import os
 import pathlib
 import subprocess
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 import winreg
 from ctypes import wintypes
 
@@ -122,6 +124,11 @@ def arreter(pid):
     time.sleep(2)
 
 
+def adresses():
+    with urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=3) as r:
+        return [c["url"] for c in json.load(r) if c["type"] in ("page", "webview")]
+
+
 class Muet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -142,7 +149,8 @@ environnement = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remot
 app = subprocess.Popen([str(EXE), f"{LOCAL}/un.html", f"{LOCAL}/deux.html", f"{LOCAL}/video.html"], env=environnement)
 
 with sync_playwright() as pw:
-    navigateur = attendre(lambda: pw.chromium.connect_over_cdp("http://127.0.0.1:9222"), "connexion à l'application")
+    pret = attendre(lambda: all(any(b in u for u in adresses()) for b in ("tauri.localhost", "un.html", "deux.html", "video.html")), "les quatre vues sont là")
+    navigateur = pret and pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
     if not navigateur:
         capture("echec")
         print("code de sortie :", app.poll(), flush=True)
@@ -172,7 +180,7 @@ with sync_playwright() as pw:
     verifier(reponse.startswith("refus"), f"une page ne peut pas commander l'application ({reponse[:80]})")
     un.evaluate("()=>{location.href='http://tauri.localhost/index.html'}")
     time.sleep(2)
-    verifier("un.html" in un.url, "une page ne peut pas ouvrir l'interface à sa place")
+    verifier(un.evaluate("location.href").endswith("un.html"), "une page ne peut pas ouvrir l'interface à sa place")
 
     noter("### Vidéo détachée")
     video.evaluate("()=>{const v=document.querySelector('video');v.muted=false;return v.play().catch(()=>{v.muted=true;return v.play()})}")
@@ -224,7 +232,7 @@ with sync_playwright() as pw:
     verifier(cadre.locator(".onglet.veille").count() == 2, "deux onglets mis en veille")
     mesures["R.H.O.M.B., deux onglets en veille"] = memoire(app.pid)
     cadre.click("#onglets .onglet:nth-child(1) .va")
-    verifier(bool(attendre(lambda: any("black-lab.fr" in p.url for c in navigateur.contexts for p in c.pages), "réveil d'un onglet", 15)), "un onglet en veille se rouvre au clic")
+    verifier(bool(attendre(lambda: any("black-lab.fr" in u for u in adresses()), "réveil d'un onglet", 15)), "un onglet en veille se rouvre au clic")
 arreter(app.pid)
 
 edge = next(p for p in (pathlib.Path(os.environ[v]) / "Microsoft/Edge/Application/msedge.exe" for v in ("ProgramFiles(x86)", "ProgramFiles")) if p.exists())
