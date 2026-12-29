@@ -1,3 +1,14 @@
-# 0.0.1
+# 0.1.0
 
-Prototype : onglets sur le côté avec mise en veille, accueil en losanges, vidéo détachée, verre fumé réglable, SmartScreen au choix, raccourcis clavier, reprise des onglets.
+Première version, encore expérimentale.
+
+- Onglets sur le côté, avec mise en veille, réouverture au démarrage et raccourcis clavier.
+- Page de nouvel onglet avec recherche et raccourcis en losanges.
+- Vidéo détachée dans une petite fenêtre, par un bouton ou en changeant d'onglet.
+- Verre fumé réglable autour des pages, qui peut être coupé.
+- SmartScreen actif au départ, avec un interrupteur toujours visible.
+- Mises à jour signées, installées seulement avec votre accord.
+
+L'installateur n'est pas signé pour Windows : SmartScreen affiche un avertissement au premier lancement. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
+
+Il n'y a pas encore de blocage des publicités, de favoris ni d'historique.

@@ -43,7 +43,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyNjZFMTQwODY3ODg4N0UKUldSK2lIaUdRT0ZtMGpXMjFHekFmbG5lSVUzTkd5QjI3SEEvUi9hUy9zRmJGM1c1RGJXMkExYXMK",
       "endpoints": [
         "https://github.com/D-Goth/Black-Lab-RHOMB/releases/latest/download/latest.json"
       ],

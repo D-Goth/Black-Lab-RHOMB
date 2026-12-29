@@ -1,6 +1,6 @@
 [package]
 name = "black-lab-rhomb"
-version = "0.0.1"
+version = "0.1.0"
 description = "Black-Lab R.H.O.M.B. : Rust-Hosted, Open, Minimal Browser"
 authors = ["Black-Lab"]
 license = "GPL-3.0-only"

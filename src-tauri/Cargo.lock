@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "black-lab-rhomb"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "image",
  "serde",
