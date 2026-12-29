@@ -17,6 +17,8 @@ pub struct Reglages {
     pub moteur: Moteur,
     pub video_auto: bool,
     pub smartscreen: bool,
+    pub reprendre: bool,
+    pub maj_auto: bool,
 }
 
 impl Default for Reglages {
@@ -32,6 +34,8 @@ impl Default for Reglages {
             moteur: Moteur::default(),
             video_auto: true,
             smartscreen: true,
+            reprendre: true,
+            maj_auto: true,
         }
     }
 }
@@ -68,14 +72,19 @@ impl Reglages {
     // [REG-04]
     pub fn enregistrer(&self, fichier: &Path) -> Resultat<()> {
         self.verifier()?;
-        if let Some(dossier) = fichier.parent() {
-            std::fs::create_dir_all(dossier)?;
-        }
-        let brouillon = fichier.with_extension("json.nouveau");
-        std::fs::write(&brouillon, serde_json::to_vec_pretty(self)?)?;
-        std::fs::rename(brouillon, fichier)?;
-        Ok(())
+        ecrire(fichier, &serde_json::to_vec_pretty(self)?)
     }
+}
+
+// [REG-05]
+pub fn ecrire(fichier: &Path, contenu: &[u8]) -> Resultat<()> {
+    if let Some(dossier) = fichier.parent() {
+        std::fs::create_dir_all(dossier)?;
+    }
+    let brouillon = fichier.with_extension("json.nouveau");
+    std::fs::write(&brouillon, contenu)?;
+    std::fs::rename(brouillon, fichier)?;
+    Ok(())
 }
 
 #[cfg(test)]

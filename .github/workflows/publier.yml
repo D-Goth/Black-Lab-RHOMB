@@ -1,0 +1,83 @@
+name: Publier
+
+on:
+  workflow_dispatch:
+    inputs:
+      publier:
+        description: "Créer la version publique (sinon : essai de signature seulement)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publier
+
+jobs:
+  construire:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Clé publique et notes présentes
+        run: |
+          jq -e '.plugins.updater.pubkey | length > 0' src-tauri/tauri.conf.json || { echo "La clé publique manque dans src-tauri/tauri.conf.json."; exit 1; }
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          grep -q "^# $version" docs/VERSION.md || { echo "docs/VERSION.md doit commencer par « # $version »."; exit 1; }
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Installateur signé
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npx --yes @tauri-apps/cli@2 build --bundles nsis --config src-tauri/tauri.publication.json
+          mkdir signe
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe signe/RHOMB-x64-setup.exe
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe.sig signe/RHOMB-x64-setup.exe.sig
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rhomb-signe
+          path: signe/
+          if-no-files-found: error
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rhomb-signe
+      - name: Vérifier la signature avec la clé publique du dépôt
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+          jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json | base64 -d > cle.pub
+          base64 -d RHOMB-x64-setup.exe.sig > signature
+          minisign -Vm RHOMB-x64-setup.exe -x signature -p cle.pub
+      - name: Créer la version
+        if: inputs.publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          jq -n --arg v "$version" --rawfile n docs/VERSION.md --rawfile s RHOMB-x64-setup.exe.sig \
+            --arg d "$(date -u +%FT%TZ)" --arg u "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/RHOMB-x64-setup.exe" \
+            '{version: $v, notes: $n, pub_date: $d, platforms: {"windows-x86_64": {signature: $s, url: $u}}}' > latest.json
+          gh release create "v$version" RHOMB-x64-setup.exe RHOMB-x64-setup.exe.sig latest.json --title "R.H.O.M.B. $version" --notes-file docs/VERSION.md --target "$GITHUB_SHA"

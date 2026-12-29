@@ -18,6 +18,7 @@ import winreg
 from ctypes import wintypes
 
 import psutil
+import pyautogui
 from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
 
@@ -252,7 +253,57 @@ with sync_playwright() as pw:
     time.sleep(1)
     fichier = pathlib.Path(os.environ["APPDATA"]) / "fr.black-lab.rhomb" / "reglages.json"
     verifier(json.loads(fichier.read_text(encoding="utf-8"))["nacre"] is False, "les réglages sont enregistrés")
+u32.PostMessageW(principale, 0x10, 0, 0)
+try:
+    app.wait(20)
+except subprocess.TimeoutExpired:
+    verifier(False, "l'application se ferme")
+
+noter("### Reprise et raccourcis")
+SESSION = fichier.with_name("session.json")
+app = subprocess.Popen([str(EXE)], env=environnement)
+attendre(lambda: any("127.0.0.1:8931" in u for u in adresses()), "un onglet repris")
+time.sleep(3)
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    cadre = next(p for c in navigateur.contexts for p in c.pages if "tauri.localhost" in p.url)
+    verifier(cadre.locator(".onglet").count() == 3 and cadre.locator(".onglet.veille").count() == 2, "trois onglets repris, un seul chargé")
+    cadre.click("#onglets .onglet:nth-child(1) .va")
+    time.sleep(2)
+    h = next(f[0] for f in fenetres() if f[4] == app.pid and f[2] > 300)
+    r = wintypes.RECT()
+    u32.GetWindowRect(h, ctypes.byref(r))
+
+    def touches(*combinaison):
+        u32.SetForegroundWindow(h)
+        pyautogui.hotkey(*combinaison, interval=0.08)
+        time.sleep(1.5)
+
+    def nombre():
+        return cadre.locator(".onglet").count()
+
+    def rang():
+        return cadre.evaluate("()=>[...document.querySelectorAll('.onglet')].findIndex(o=>o.classList.contains('actif'))+1")
+
+    u32.SetWindowPos(h, -1, 0, 0, 0, 0, 3)
+    pyautogui.click(r.right - 120, r.bottom - 120)
+    time.sleep(0.5)
+    touches("ctrl", "tab")
+    verifier(rang() == 2, "Ctrl+Tab depuis une page")
+    touches("ctrl", "3")
+    verifier(rang() == 3, "Ctrl+3")
+    touches("ctrl", "w")
+    verifier(nombre() == 2, "Ctrl+W")
+    touches("ctrl", "shift", "t")
+    verifier(nombre() == 3, "Ctrl+Maj+T rouvre l'onglet fermé")
+    touches("ctrl", "l")
+    verifier(cadre.evaluate("document.activeElement.id") == "adresse", "Ctrl+L")
+    touches("ctrl", "t")
+    verifier(cadre.locator("#accueil").is_visible() and cadre.evaluate("document.activeElement.id") == "question", "Ctrl+T")
+    capture("11-raccourcis")
 arreter(app.pid)
+verifier(len(json.loads(SESSION.read_text(encoding="utf-8"))["onglets"]) == 3, "les onglets sont gardés même après un arrêt brutal")
+SESSION.unlink()
 
 noter("### Mémoire (trois mêmes sites, 25 s après l'ouverture)\n")
 mesures = {}
@@ -271,6 +322,7 @@ with sync_playwright() as pw:
     cadre.click("#onglets .onglet:nth-child(1) .va")
     verifier(bool(attendre(lambda: any("black-lab.fr" in u for u in adresses()), "réveil d'un onglet", 15)), "un onglet en veille se rouvre au clic")
 arreter(app.pid)
+SESSION.unlink(missing_ok=True)
 
 noter("### YouTube")
 app = subprocess.Popen([str(EXE), "https://www.youtube.com/results?search_query=warframe", "https://nav.smartscreen.msft.net/phishingdemo.html", "https://www.youtube.com/watch?v=jNQXAC9IVRw"], env=environnement)

@@ -67,6 +67,38 @@ Ouvre les adresses passées au lancement, vingt au plus.
 fn ouvrir_demandees(app: AppHandle) {
 ```
 
+## CLA
+
+### CLA-01
+
+Actions déclenchées par le clavier.
+
+`src-tauri/src/clavier.rs`
+
+```rust
+pub enum Action {
+```
+
+### CLA-02
+
+Raccourcis reconnus. Recharger, chercher dans la page, imprimer, zoomer et `Alt+flèches` sont déjà gérés par WebView2.
+
+`src-tauri/src/clavier.rs`
+
+```rust
+fn action(touche: u32, ctrl: bool, maj: bool, alt: bool) -> Option<Action> {
+```
+
+### CLA-03
+
+Écoute les touches d'une vue avant la page elle-même. Un script dans la page ne conviendrait pas : le site pourrait l'empêcher.
+
+`src-tauri/src/clavier.rs`
+
+```rust
+pub fn ecouter(vue: &Webview, agir: impl Fn(Action) + 'static + Send) -> tauri::Result<()> {
+```
+
 ## CMD
 
 ### CMD-01
@@ -77,16 +109,6 @@ Garde commune à toutes les commandes : seule la vue de l'interface peut les app
 
 ```rust
 fn garde(source: &Webview) -> Resultat<AppHandle> {
-```
-
-### CMD-02
-
-Avant de quitter une page, détache la vidéo en cours si le réglage le demande. Un échec est ignoré : la plupart des pages n'ont pas de vidéo.
-
-`src-tauri/src/commandes.rs`
-
-```rust
-fn quitter_page(app: &AppHandle, vers: Option<u32>) {
 ```
 
 ### CMD-03
@@ -159,6 +181,26 @@ Vérifie puis enregistre les réglages. Rien n'est changé en mémoire si l'écr
 pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<bool> {
 ```
 
+### CMD-10
+
+Cherche une nouvelle version.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub async fn chercher(webview: Webview) -> Resultat<Reponse> {
+```
+
+### CMD-11
+
+Installe la nouvelle version, après avoir enregistré les onglets.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub async fn mettre_a_jour(webview: Webview) -> Resultat<()> {
+```
+
 ## ERR
 
 ### ERR-01
@@ -203,6 +245,38 @@ Réduit l'image à 960 px : elle est floutée ensuite, la pleine taille ne ferai
 pub fn reduire(fichier: &Path) -> Resultat<Vec<u8>> {
 ```
 
+## MAJ
+
+### MAJ-01
+
+Version installée, et nouvelle version s'il y en a une.
+
+`src-tauri/src/maj.rs`
+
+```rust
+pub struct Reponse {
+```
+
+### MAJ-02
+
+Demande à GitHub le fichier `latest.json`. Sans clé publique dans la configuration, aucune requête ne part.
+
+`src-tauri/src/maj.rs`
+
+```rust
+async fn disponible(app: &AppHandle) -> Resultat<Option<Update>> {
+```
+
+### MAJ-03
+
+Télécharge, vérifie la signature et lance l'installateur. Une signature fausse arrête tout.
+
+`src-tauri/src/maj.rs`
+
+```rust
+pub async fn installer(app: &AppHandle, avant: impl FnOnce()) -> Resultat<()> {
+```
+
 ## ONG
 
 ### ONG-01
@@ -243,6 +317,36 @@ Met un onglet en veille, sauf s'il est actif.
 
 ```rust
 pub fn endormir(&mut self, id: u32) -> bool {
+```
+
+### ONG-05
+
+Rend l'adresse du dernier onglet fermé, vingt-cinq au plus.
+
+`src-tauri/src/onglets.rs`
+
+```rust
+pub fn rouvrir(&mut self) -> Option<String> {
+```
+
+### ONG-06
+
+Onglet voisin, en boucle, et onglet par numéro (9 : le dernier).
+
+`src-tauri/src/onglets.rs`
+
+```rust
+pub fn voisin(&self, pas: isize) -> Option<u32> {
+```
+
+### ONG-07
+
+Reprend les onglets de la session précédente, tous en veille.
+
+`src-tauri/src/onglets.rs`
+
+```rust
+pub fn reprendre(&mut self, session: Vec<(String, String)>, rang: usize) {
 ```
 
 ## PAG
@@ -337,6 +441,56 @@ Ferme la vue de l'onglet et garde son adresse et son titre : la mémoire est ren
 pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
 ```
 
+### PAG-11
+
+Envoie les onglets au gardien de session à chaque changement. `retenir_maintenant` écrit tout de suite, à la fermeture.
+
+`src-tauri/src/pages.rs`
+
+```rust
+fn retenir(&self) {
+```
+
+### PAG-12
+
+Avant de quitter une page, détache la vidéo en cours si le réglage le demande. Un échec est ignoré : la plupart des pages n'ont pas de vidéo.
+
+`src-tauri/src/pages.rs`
+
+```rust
+pub fn quitter(app: &AppHandle, vers: Option<u32>) {
+```
+
+### PAG-13
+
+Affiche une page de l'interface (accueil ou réglages) et cache les onglets, qui sont dessinés par-dessus.
+
+`src-tauri/src/pages.rs`
+
+```rust
+pub fn montrer(app: &AppHandle, interne: &str) -> Resultat<()> {
+```
+
+### PAG-14
+
+Branche les raccourcis sur une vue. L'action part sur un autre fil : elle ne doit pas bloquer le moteur qui l'a signalée.
+
+`src-tauri/src/pages.rs`
+
+```rust
+pub fn ecouter_clavier(app: &AppHandle, vue: &Webview) -> Resultat<()> {
+```
+
+### PAG-15
+
+Exécute un raccourci.
+
+`src-tauri/src/pages.rs`
+
+```rust
+fn agir(app: &AppHandle, action: Action) -> Resultat<()> {
+```
+
 ## PRO
 
 ### PRO-01
@@ -393,12 +547,54 @@ pub fn charger(fichier: &Path) -> Self {
 
 ### REG-04
 
-Écrit dans un fichier à part, puis le renomme : une coupure ne laisse pas un fichier à moitié écrit.
+Vérifie puis enregistre les réglages.
 
 `src-tauri/src/reglages.rs`
 
 ```rust
 pub fn enregistrer(&self, fichier: &Path) -> Resultat<()> {
+```
+
+### REG-05
+
+Écrit dans un fichier à part, puis le renomme : une coupure ne laisse pas un fichier à moitié écrit.
+
+`src-tauri/src/reglages.rs`
+
+```rust
+pub fn ecrire(fichier: &Path, contenu: &[u8]) -> Resultat<()> {
+```
+
+## SES
+
+### SES-01
+
+Onglets ouverts et onglet actif, gardés dans `session.json`.
+
+`src-tauri/src/session.rs`
+
+```rust
+pub struct Session {
+```
+
+### SES-02
+
+Relit la session. Un fichier abîmé donne une session vide, et chaque adresse repasse par `[ADR-02]`.
+
+`src-tauri/src/session.rs`
+
+```rust
+pub fn lire(fichier: &Path) -> Self {
+```
+
+### SES-03
+
+Fil qui écrit la session 600 ms après le dernier changement, et seulement si elle a changé.
+
+`src-tauri/src/session.rs`
+
+```rust
+pub fn gardien(fichier: PathBuf) -> Sender<Session> {
 ```
 
 ## STY
@@ -593,6 +789,16 @@ Gèle le prototype commun, pour l'interface seulement. L'option `freezePrototype
 
 ```js
 Object.freeze(Object.prototype);
+```
+
+### UII-14
+
+Recherche et installation des mises à jour.
+
+`web/app.js`
+
+```js
+const chercherMaj = async (demande) => {
 ```
 
 ## VID

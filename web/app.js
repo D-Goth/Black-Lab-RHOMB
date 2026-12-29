@@ -247,10 +247,34 @@ const mesurer = () => {
   invoke("zone", { zone: { x: r.x, y: r.y, largeur: r.width, hauteur: r.height } }).catch(() => {});
 };
 
+// [UII-14]
+const chercherMaj = async (demande) => {
+  try {
+    const { actuelle, nouvelle } = await invoke("chercher");
+    $("version").textContent = `Version ${actuelle}`;
+    $("installer").hidden = !nouvelle;
+    $("installer").querySelector("span").textContent = `Installer la ${nouvelle}`;
+    if (demande && !nouvelle) dire("R.H.O.M.B. est à jour.");
+  } catch (e) {
+    if (demande) dire(String(e));
+  }
+};
+$("chercher-maj").onclick = () => chercherMaj(true);
+$("installer").onclick = async () => {
+  $("installer").disabled = true;
+  await demander("mettre_a_jour");
+  $("installer").disabled = false;
+};
+
 // [UII-12]
 const demarrer = async () => {
   await listen("etat", (e) => afficher(e.payload));
   await listen("place", (e) => placer(e.payload));
+  await listen("adresse", () => {
+    $("adresse").focus();
+    $("adresse").select();
+  });
+  await listen("maj", (e) => ($("installer").querySelector("span").textContent = `Téléchargement ${e.payload} %`));
   regles = await invoke("reglages");
   peindre();
   new ResizeObserver(mesurer).observe($("page"));
@@ -258,5 +282,6 @@ const demarrer = async () => {
   afficher(await invoke("etat"));
   placer(await invoke("place"));
   await chargerPapier();
+  if (regles.maj_auto) chercherMaj(false);
 };
 demarrer().catch((e) => dire(String(e)));

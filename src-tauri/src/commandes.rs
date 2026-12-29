@@ -1,5 +1,6 @@
 use crate::adresse;
 use crate::erreurs::{Erreur, Resultat};
+use crate::maj::{self, Reponse};
 use crate::pages::{self, CADRE, Etat, FENETRE, Instantane, Zone};
 use crate::protection;
 use crate::reglages::Reglages;
@@ -23,18 +24,6 @@ fn actif(app: &AppHandle) -> Option<u32> {
     i.onglets.actif.filter(|_| i.interne.is_none())
 }
 
-// [CMD-02]
-fn quitter_page(app: &AppHandle, vers: Option<u32>) {
-    if !app.state::<Etat>().lire().reglages.video_auto {
-        return;
-    }
-    if let Some(id) = actif(app).filter(|id| Some(*id) != vers)
-        && let Ok(page) = pages::page(app, id)
-    {
-        let _ = video::detacher(&page, Mode::Depart);
-    }
-}
-
 #[tauri::command(async)]
 pub fn etat(webview: Webview) -> Resultat<Instantane> {
     Ok(pages::instantane(&garde(&webview)?))
@@ -46,7 +35,7 @@ pub fn ouvrir(webview: Webview, texte: String) -> Resultat<()> {
     let app = garde(&webview)?;
     let moteur = app.state::<Etat>().lire().reglages.moteur;
     if let Some(url) = adresse::interpreter(&texte, moteur) {
-        quitter_page(&app, None);
+        pages::quitter(&app, None);
         pages::ouvrir(&app, url)?;
     }
     Ok(())
@@ -69,7 +58,7 @@ pub fn naviguer(webview: Webview, texte: String) -> Resultat<()> {
 #[tauri::command(async)]
 pub fn activer(webview: Webview, id: u32) -> Resultat<()> {
     let app = garde(&webview)?;
-    quitter_page(&app, Some(id));
+    pages::quitter(&app, Some(id));
     pages::activer(&app, id)
 }
 
@@ -126,10 +115,7 @@ pub fn interne(webview: Webview, page: String) -> Resultat<()> {
     if !["accueil", "reglages"].contains(&page.as_str()) {
         return Err(Erreur::Reglage("page inconnue"));
     }
-    quitter_page(&app, None);
-    app.state::<Etat>().lire().interne = Some(page);
-    pages::disposer(&app)?;
-    Ok(webview.set_focus()?)
+    pages::montrer(&app, &page)
 }
 
 // [CMD-07]
@@ -184,10 +170,24 @@ pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<bool> {
         let mut i = etat.lire();
         std::mem::replace(&mut i.reglages, reglages).smartscreen != voulu
     };
+    pages::annoncer(&app);
     if change {
         for vue in app.webviews().values() {
             protection::regler(vue, voulu)?;
         }
     }
     Ok(change && voulu && !etat.smartscreen_au_depart)
+}
+
+// [CMD-10]
+#[tauri::command]
+pub async fn chercher(webview: Webview) -> Resultat<Reponse> {
+    maj::chercher(&garde(&webview)?).await
+}
+
+// [CMD-11]
+#[tauri::command]
+pub async fn mettre_a_jour(webview: Webview) -> Resultat<()> {
+    let app = garde(&webview)?;
+    maj::installer(&app, || app.state::<Etat>().retenir_maintenant()).await
 }

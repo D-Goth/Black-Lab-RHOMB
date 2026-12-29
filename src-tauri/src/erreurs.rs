@@ -13,6 +13,8 @@ pub enum Erreur {
     Reglage(&'static str),
     #[error("Fond d'écran illisible.")]
     Fond,
+    #[error("Mise à jour impossible : {0}")]
+    MiseAJour(String),
     #[error("Erreur système : {0}")]
     Systeme(String),
 }
@@ -33,6 +35,17 @@ impl From<tauri::Error> for Erreur {
 impl From<serde_json::Error> for Erreur {
     fn from(e: serde_json::Error) -> Self {
         Self::Systeme(e.to_string())
+    }
+}
+
+impl From<tauri_plugin_updater::Error> for Erreur {
+    fn from(e: tauri_plugin_updater::Error) -> Self {
+        Self::MiseAJour(match e {
+            tauri_plugin_updater::Error::Minisign(_) => {
+                "la signature est invalide, rien n'a été installé.".into()
+            }
+            autre => autre.to_string(),
+        })
     }
 }
 

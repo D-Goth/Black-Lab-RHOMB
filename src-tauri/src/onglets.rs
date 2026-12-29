@@ -17,6 +17,8 @@ pub struct Onglets {
     pub actif: Option<u32>,
     #[serde(skip)]
     dernier: u32,
+    #[serde(skip)]
+    fermes: Vec<String>,
 }
 
 impl Onglets {
@@ -42,11 +44,51 @@ impl Onglets {
         let Some(rang) = self.liste.iter().position(|o| o.id == id) else {
             return false;
         };
-        self.liste.remove(rang);
+        self.fermes.push(self.liste.remove(rang).url);
+        if self.fermes.len() > 25 {
+            self.fermes.remove(0);
+        }
         if self.actif == Some(id) {
             self.actif = self.liste.get(rang).or(self.liste.last()).map(|o| o.id);
         }
         true
+    }
+
+    // [ONG-05]
+    pub fn rouvrir(&mut self) -> Option<String> {
+        self.fermes.pop()
+    }
+
+    // [ONG-06]
+    pub fn voisin(&self, pas: isize) -> Option<u32> {
+        let n = isize::try_from(self.liste.len()).ok().filter(|n| *n > 0)?;
+        let rang = self
+            .actif
+            .and_then(|a| self.liste.iter().position(|o| o.id == a))?;
+        let suivant = (isize::try_from(rang).ok()? + pas).rem_euclid(n);
+        self.liste.get(usize::try_from(suivant).ok()?).map(|o| o.id)
+    }
+
+    pub fn rang(&self, n: usize) -> Option<u32> {
+        if n == 9 {
+            self.liste.last()
+        } else {
+            self.liste.get(n.checked_sub(1)?)
+        }
+        .map(|o| o.id)
+    }
+
+    // [ONG-07]
+    pub fn reprendre(&mut self, session: Vec<(String, String)>, rang: usize) {
+        for (url, titre) in session {
+            let id = self.ajouter(&url);
+            if let Some(o) = self.trouver(id) {
+                o.titre = titre;
+                o.veille = true;
+                o.charge = false;
+            }
+        }
+        self.actif = self.liste.get(rang).or(self.liste.last()).map(|o| o.id);
     }
 
     // [ONG-04]
@@ -89,6 +131,39 @@ mod tests {
         assert_eq!(o.actif, None);
         assert!(!o.retirer(1));
         assert_eq!(o.ajouter("d"), 4);
+    }
+
+    #[test]
+    fn voisins_et_rangs() {
+        let mut o = trois();
+        assert_eq!(o.voisin(1), Some(1));
+        o.actif = Some(1);
+        assert_eq!(o.voisin(-1), Some(3));
+        assert_eq!(
+            (o.rang(1), o.rang(9), o.rang(4), o.rang(0)),
+            (Some(1), Some(3), None, None)
+        );
+        assert_eq!(Onglets::default().voisin(1), None);
+    }
+
+    #[test]
+    fn rouvrir_dans_l_ordre_inverse() {
+        let mut o = trois();
+        o.retirer(1);
+        o.retirer(3);
+        assert_eq!(o.rouvrir().as_deref(), Some("c"));
+        assert_eq!(o.rouvrir().as_deref(), Some("a"));
+        assert_eq!(o.rouvrir(), None);
+    }
+
+    #[test]
+    fn reprise_en_veille() {
+        let mut o = Onglets::default();
+        o.reprendre(vec![("a".into(), "A".into()), ("b".into(), "B".into())], 0);
+        assert!(o.liste.iter().all(|x| x.veille && !x.charge));
+        assert_eq!(o.actif, Some(1));
+        o.reprendre(Vec::new(), 7);
+        assert_eq!(o.actif, Some(2));
     }
 
     #[test]

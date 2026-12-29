@@ -1,11 +1,14 @@
 mod adresse;
+mod clavier;
 mod commandes;
 mod erreurs;
 mod fond;
+mod maj;
 mod onglets;
 mod pages;
 mod protection;
 mod reglages;
+mod session;
 mod video;
 
 use pages::{CADRE, Etat, FENETRE};
@@ -73,12 +76,13 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let taille = fenetre
         .inner_size()?
         .to_logical::<f64>(fenetre.scale_factor()?);
-    fenetre.add_child(
+    let vue = fenetre.add_child(
         cadre,
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(taille.width, taille.height),
     )?;
     let poignee = app.handle().clone();
+    pages::ecouter_clavier(&poignee, &vue)?;
     tauri::async_runtime::spawn_blocking(move || ouvrir_demandees(poignee));
     Ok(())
 }
@@ -86,23 +90,35 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 // [APP-03]
 fn ouvrir_demandees(app: AppHandle) {
     let moteur = app.state::<Etat>().lire().reglages.moteur;
+    let mut ouvert = false;
     for texte in std::env::args()
         .skip(1)
         .filter(|a| !a.starts_with('-'))
         .take(20)
     {
-        if let Some(url) = adresse::interpreter(&texte, moteur)
-            && let Err(e) = pages::ouvrir(&app, url)
-        {
-            eprintln!("R.H.O.M.B. : {e}");
+        if let Some(url) = adresse::interpreter(&texte, moteur) {
+            ouvert = true;
+            if let Err(e) = pages::ouvrir(&app, url) {
+                eprintln!("R.H.O.M.B. : {e}");
+            }
         }
+    }
+    let actif = app.state::<Etat>().lire().onglets.actif;
+    if let Some(id) = actif.filter(|_| !ouvert)
+        && let Err(e) = pages::activer(&app, id)
+    {
+        eprintln!("R.H.O.M.B. : {e}");
     }
 }
 
 pub fn lancer() -> tauri::Result<()> {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(installer)
         .on_window_event(|fenetre, evenement| {
+            if matches!(evenement, WindowEvent::CloseRequested { .. }) {
+                fenetre.state::<Etat>().retenir_maintenant();
+            }
             if matches!(evenement, WindowEvent::Moved(_) | WindowEvent::Resized(_))
                 && let Some(place) = Place::de(fenetre)
             {
@@ -126,6 +142,8 @@ pub fn lancer() -> tauri::Result<()> {
             commandes::place,
             commandes::reglages,
             commandes::regler,
+            commandes::chercher,
+            commandes::mettre_a_jour,
         ])
         .run(tauri::generate_context!())
 }

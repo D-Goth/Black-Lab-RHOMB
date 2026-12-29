@@ -1,10 +1,14 @@
 use crate::adresse;
+use crate::clavier::{self, Action};
 use crate::erreurs::{Erreur, Resultat};
 use crate::onglets::Onglets;
 use crate::protection;
 use crate::reglages::Reglages;
+use crate::session::{self, Session};
+use crate::video::{self, Mode};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{
@@ -55,22 +59,56 @@ pub struct Etat {
     interieur: Mutex<Interieur>,
     pub fichier: PathBuf,
     pub smartscreen_au_depart: bool,
+    chemin_session: PathBuf,
+    gardien: Mutex<Sender<Session>>,
 }
 
 impl Etat {
     pub fn nouveau(fichier: PathBuf) -> Self {
         let reglages = Reglages::charger(&fichier);
         let smartscreen_au_depart = reglages.smartscreen;
+        let session = fichier.with_file_name("session.json");
+        let mut onglets = Onglets::default();
+        if reglages.reprendre {
+            let (pages, rang) = Session::lire(&session).pages();
+            onglets.reprendre(pages, rang);
+        }
         let interieur = Interieur {
             reglages,
-            interne: Some("accueil".into()),
+            interne: onglets.actif.is_none().then(|| "accueil".into()),
+            onglets,
             ..Default::default()
         };
         Self {
             interieur: Mutex::new(interieur),
             fichier,
             smartscreen_au_depart,
+            gardien: Mutex::new(session::gardien(session.clone())),
+            chemin_session: session,
         }
+    }
+
+    fn session(&self) -> Session {
+        let i = self.lire();
+        if i.reglages.reprendre {
+            Session::de(&i.onglets)
+        } else {
+            Session::default()
+        }
+    }
+
+    // [PAG-11]
+    fn retenir(&self) {
+        let session = self.session();
+        let _ = self
+            .gardien
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send(session);
+    }
+
+    pub fn retenir_maintenant(&self) {
+        let _ = self.session().ecrire(&self.chemin_session);
     }
 
     pub fn lire(&self) -> MutexGuard<'_, Interieur> {
@@ -98,6 +136,7 @@ pub fn instantane(app: &AppHandle) -> Instantane {
 }
 
 pub fn annoncer(app: &AppHandle) {
+    app.state::<Etat>().retenir();
     let _ = app.emit_to(EventTarget::webview(CADRE), "etat", instantane(app));
 }
 
@@ -147,6 +186,7 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
             NewWindowResponse::Deny
         });
     let vue = fenetre.add_child(vue, zone.position(), zone.taille())?;
+    ecouter_clavier(app, &vue)?;
     if !smartscreen {
         protection::regler(&vue, false)?;
     }
@@ -254,4 +294,94 @@ pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
     }
     annoncer(app);
     Ok(())
+}
+
+// [PAG-12]
+pub fn quitter(app: &AppHandle, vers: Option<u32>) {
+    let actif = {
+        let etat = app.state::<Etat>();
+        let i = etat.lire();
+        i.onglets
+            .actif
+            .filter(|id| i.reglages.video_auto && i.interne.is_none() && Some(*id) != vers)
+    };
+    if let Some(page) = actif.and_then(|id| page(app, id).ok()) {
+        let _ = video::detacher(&page, Mode::Depart);
+    }
+}
+
+// [PAG-13]
+pub fn montrer(app: &AppHandle, interne: &str) -> Resultat<()> {
+    quitter(app, None);
+    app.state::<Etat>().lire().interne = Some(interne.into());
+    disposer(app)?;
+    if let Some(cadre) = app.get_webview(CADRE) {
+        cadre.set_focus()?;
+    }
+    Ok(())
+}
+
+// [PAG-14]
+pub fn ecouter_clavier(app: &AppHandle, vue: &Webview) -> Resultat<()> {
+    let app = app.clone();
+    clavier::ecouter(vue, move |action| {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Err(e) = agir(&app, action) {
+                eprintln!("R.H.O.M.B. : {e}");
+            }
+        });
+    })?;
+    Ok(())
+}
+
+// [PAG-15]
+fn agir(app: &AppHandle, action: Action) -> Resultat<()> {
+    let aller = |id: Option<u32>| match id {
+        Some(id) => {
+            quitter(app, Some(id));
+            activer(app, id)
+        }
+        None => Ok(()),
+    };
+    let etat = app.state::<Etat>();
+    match action {
+        Action::Nouveau => montrer(app, "accueil"),
+        Action::Fermer => {
+            let visible = {
+                let i = etat.lire();
+                i.onglets.actif.filter(|_| i.interne.is_none())
+            };
+            visible.map_or(Ok(()), |id| fermer(app, id))
+        }
+        Action::Rouvrir => {
+            let url = etat
+                .lire()
+                .onglets
+                .rouvrir()
+                .and_then(|u| Url::parse(&u).ok());
+            match url.filter(|u| matches!(u.scheme(), "http" | "https")) {
+                Some(url) => {
+                    quitter(app, None);
+                    ouvrir(app, url)
+                }
+                None => Ok(()),
+            }
+        }
+        Action::Adresse => {
+            if let Some(cadre) = app.get_webview(CADRE) {
+                cadre.set_focus()?;
+                app.emit_to(EventTarget::webview(CADRE), "adresse", ())?;
+            }
+            Ok(())
+        }
+        Action::Voisin(pas) => {
+            let id = etat.lire().onglets.voisin(pas);
+            aller(id)
+        }
+        Action::Rang(n) => {
+            let id = etat.lire().onglets.rang(n);
+            aller(id)
+        }
+    }
 }

@@ -16,6 +16,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "place",
         "reglages",
         "regler",
+        "chercher",
+        "mettre_a_jour",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commandes))?;
     Ok(())
