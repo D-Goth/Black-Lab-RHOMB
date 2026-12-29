@@ -144,6 +144,7 @@ LOCAL = "http://127.0.0.1:8931"
 
 class Relais(http.server.BaseHTTPRequestHandler):
     recues = []
+    timeout = 2
 
     def log_message(self, *_):
         pass
@@ -475,18 +476,23 @@ def releve():
     print("   relais :", Relais.recues[:10], "· adresses :", adresses(), flush=True)
 
 
-releve()
-verifier(any("example.com" in u for u in Relais.recues), "après le redémarrage, la page passe par le relais")
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    next(p for c in navigateur.contexts for p in c.pages if "example.com" in p.url).goto("http://example.com/neuve", timeout=15000)
+if "http://example.com/neuve" not in Relais.recues:
+    releve()
+verifier("http://example.com/neuve" in Relais.recues, "après le redémarrage, la page passe par le relais")
 capture("18-relais")
 relais.shutdown()
 relais.server_close()
+time.sleep(4)
 with sync_playwright() as pw:
     navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
     vues = [p for c in navigateur.contexts for p in c.pages]
     page = next(p for p in vues if "example.com" in p.url)
     try:
         reponse = page.goto("http://example.com/direct", timeout=15000)
-        print("   réponse :", reponse.status, reponse.server_addr(), reponse.from_service_worker, page.content()[:300], flush=True)
+        print("   réponse :", reponse.status, reponse.server_addr(), flush=True)
         verifier(False, "relais coupé, la page ne passe pas en direct")
     except Exception as e:
         verifier("ERR_PROXY" in str(e), f"relais coupé, la page ne passe pas en direct ({str(e).splitlines()[0][-60:]})")
@@ -496,7 +502,13 @@ regles = json.loads(fichier.read_text(encoding="utf-8"))
 
 
 def proxy_du_moteur(pid):
-    lignes = [p.cmdline() for p in famille(pid) if p.name() == "msedgewebview2.exe"]
+    lignes = []
+    for p in famille(pid):
+        try:
+            if p.name() == "msedgewebview2.exe":
+                lignes.append(p.cmdline())
+        except psutil.Error:
+            pass
     principales = [ligne for ligne in lignes if not any(a.startswith("--type=") for a in ligne)]
     return any("--proxy-server" in a for a in principales[0]) if principales else None
 
