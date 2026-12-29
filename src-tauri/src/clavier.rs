@@ -8,6 +8,9 @@ pub enum Action {
     Fermer,
     Rouvrir,
     Adresse,
+    Colonne,
+    Favori,
+    Historique,
     Voisin(isize),
     Rang(usize),
 }
@@ -24,6 +27,9 @@ fn action(touche: u32, ctrl: bool, maj: bool, alt: bool) -> Option<Action> {
         (0x4C, true, false, false) | (0x44, false, false, true) | (F6, false, false, false) => {
             Some(Action::Adresse)
         }
+        (0x42, true, false, false) => Some(Action::Colonne),
+        (0x44, true, false, false) => Some(Action::Favori),
+        (0x48, true, false, false) => Some(Action::Historique),
         (TAB, true, maj, false) => Some(Action::Voisin(if maj { -1 } else { 1 })),
         (0x31..=0x39, true, false, false) => Some(Action::Rang(touche as usize - 0x30)),
         _ => None,

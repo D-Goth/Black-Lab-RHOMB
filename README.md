@@ -10,16 +10,21 @@
 ## Ce qui fonctionne
 
 - Onglets sur le côté, dans une seule fenêtre, avec mise en veille à la main pour rendre la mémoire.
+- Colonne réglable à la souris, que `Ctrl+B` cache et ramène.
+- Favoris en dossiers au-dessus des onglets, historique avec recherche.
+- Import des favoris et de l'historique de Chrome, Edge, Brave, Vivaldi, Chromium, Opera, Opera GX, Firefox, Zen, LibreWolf et Waterfox.
+- Mots de passe et formulaires remplis par le moteur, si vous l'activez pour les mots de passe.
+- Proxy SOCKS5 ou HTTP pour les pages.
 - Page de nouvel onglet avec recherche et raccourcis en losanges.
 - Vidéo détachée dans une petite fenêtre, par un bouton ou en changeant d'onglet.
 - Verre fumé calculé à partir de votre fond d'écran, autour des pages et jamais dessus. Teinte, accent, dureté, flou et arrondi se règlent en direct, et l'effet peut être coupé.
-- Raccourcis clavier, depuis une page comme depuis l'interface : `Ctrl+T`, `Ctrl+W`, `Ctrl+Maj+T`, `Ctrl+L`, `Ctrl+Tab`, `Ctrl+1` à `Ctrl+9`.
+- Raccourcis clavier, depuis une page comme depuis l'interface : `Ctrl+T`, `Ctrl+W`, `Ctrl+Maj+T`, `Ctrl+L`, `Ctrl+Tab`, `Ctrl+1` à `Ctrl+9`, `Ctrl+B`, `Ctrl+D`, `Ctrl+H`.
 - Onglets rouverts au démarrage, en veille sauf le dernier utilisé.
 - Quatre moteurs de recherche au choix.
 
 ## Ce qui manque encore
 
-Blocage des publicités et des traqueurs, refus automatique des cookies, favoris, historique, extensions, mots de passe.
+Blocage des publicités et des traqueurs, refus automatique des cookies, extensions, liste et import des mots de passe.
 
 ## Vie privée
 
@@ -28,6 +33,12 @@ Blocage des publicités et des traqueurs, refus automatique des cookies, favoris
 **GitHub** est interrogé au démarrage pour savoir si une nouvelle version existe. Cette recherche se coupe dans les réglages, et rien ne s'installe sans votre accord.
 
 Vos onglets ouverts sont gardés sur votre ordinateur, dans `session.json`. L'option se coupe aussi dans les réglages.
+
+Vos favoris et votre historique sont dans `donnees.sqlite`, sur votre ordinateur, sans chiffrement. L'historique se coupe et s'efface dans les réglages.
+
+**Les mots de passe** ne sont enregistrés que si vous l'activez. WebView2 les garde alors dans son propre dossier.
+
+**Le proxy** ne concerne que R.H.O.M.B., pas le reste de l'ordinateur. Ce n'est pas un VPN.
 
 R.H.O.M.B. n'a ni compte, ni publicité, ni télémétrie. Les pages sont affichées par **WebView2**, le moteur de Microsoft Edge fourni avec Windows, qui a son propre comportement réseau : il n'a pas encore été mesuré ici.
 

@@ -1,5 +1,6 @@
 use crate::adresse::Moteur;
 use crate::erreurs::{Erreur, Resultat};
+use crate::protection;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -19,6 +20,12 @@ pub struct Reglages {
     pub smartscreen: bool,
     pub reprendre: bool,
     pub maj_auto: bool,
+    pub colonne: u16,
+    pub colonne_visible: bool,
+    pub historique: bool,
+    pub mots_de_passe: bool,
+    pub formulaires: bool,
+    pub proxy: String,
 }
 
 impl Default for Reglages {
@@ -36,6 +43,12 @@ impl Default for Reglages {
             smartscreen: true,
             reprendre: true,
             maj_auto: true,
+            colonne: 264,
+            colonne_visible: true,
+            historique: true,
+            mots_de_passe: false,
+            formulaires: true,
+            proxy: String::new(),
         }
     }
 }
@@ -51,6 +64,14 @@ impl Reglages {
         }
         if !(20..=100).contains(&self.durete) || self.flou > 50 || self.arrondi > 32 {
             return Err(Erreur::Reglage("valeur hors limites"));
+        }
+        if !(180..=480).contains(&self.colonne) {
+            return Err(Erreur::Reglage("largeur de colonne hors limites"));
+        }
+        if !self.proxy.is_empty() && protection::proxy(&self.proxy).is_none() {
+            return Err(Erreur::Reglage(
+                "le proxy s'écrit socks5://adresse:port ou http://adresse:port",
+            ));
         }
         Ok(())
     }

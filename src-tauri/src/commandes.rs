@@ -1,11 +1,14 @@
 use crate::adresse;
+use crate::donnees::{Favori, Visite};
 use crate::erreurs::{Erreur, Resultat};
 use crate::maj::{self, Reponse};
 use crate::pages::{self, CADRE, Etat, FENETRE, Instantane, Zone};
 use crate::protection;
 use crate::reglages::Reglages;
+use crate::reprise::{self, Source};
 use crate::video::{self, Mode};
 use crate::{Place, fond as papier};
+use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Webview};
 
@@ -165,18 +168,18 @@ pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<bool> {
     let app = garde(&webview)?;
     let etat = app.state::<Etat>();
     reglages.enregistrer(&etat.fichier)?;
-    let voulu = reglages.smartscreen;
-    let change = {
-        let mut i = etat.lire();
-        std::mem::replace(&mut i.reglages, reglages).smartscreen != voulu
-    };
+    let avant = std::mem::replace(&mut etat.lire().reglages, reglages.clone());
     pages::annoncer(&app);
-    if change {
+    let saisie = |r: &Reglages| (r.smartscreen, r.mots_de_passe, r.formulaires);
+    if saisie(&avant) != saisie(&reglages) {
         for vue in app.webviews().values() {
-            protection::regler(vue, voulu)?;
+            protection::regler(vue, &reglages)?;
         }
     }
-    Ok(change && voulu && !etat.smartscreen_au_depart)
+    Ok((avant.smartscreen != reglages.smartscreen
+        && reglages.smartscreen
+        && !etat.depart.smartscreen)
+        || (avant.proxy != reglages.proxy && etat.depart.proxy != reglages.proxy))
 }
 
 // [CMD-10]
@@ -190,4 +193,117 @@ pub async fn chercher(webview: Webview) -> Resultat<Reponse> {
 pub async fn mettre_a_jour(webview: Webview) -> Resultat<()> {
     let app = garde(&webview)?;
     maj::installer(&app, || app.state::<Etat>().retenir_maintenant()).await
+}
+
+#[tauri::command(async)]
+pub fn redemarrer(webview: Webview) -> Resultat<()> {
+    let app = garde(&webview)?;
+    app.state::<Etat>().retenir_maintenant();
+    app.restart()
+}
+
+// [CMD-12]
+#[tauri::command(async)]
+pub fn favoris(webview: Webview) -> Resultat<Vec<Favori>> {
+    garde(&webview)?.state::<Etat>().donnees.favoris()
+}
+
+// [CMD-13]
+#[tauri::command(async)]
+pub fn favori(webview: Webview) -> Resultat<bool> {
+    let app = garde(&webview)?;
+    let id = actif(&app).ok_or(Erreur::Onglet)?;
+    let etat = app.state::<Etat>();
+    let (titre, url) = {
+        let mut i = etat.lire();
+        let o = i.onglets.trouver(id).ok_or(Erreur::Onglet)?;
+        (o.titre.clone(), o.url.clone())
+    };
+    etat.donnees.basculer(&titre, &url)
+}
+
+#[tauri::command(async)]
+pub fn dossier(webview: Webview, titre: String) -> Resultat<()> {
+    garde(&webview)?
+        .state::<Etat>()
+        .donnees
+        .creer_dossier(&titre)
+}
+
+#[tauri::command(async)]
+pub fn retirer(webview: Webview, id: i64) -> Resultat<()> {
+    garde(&webview)?.state::<Etat>().donnees.supprimer(id)
+}
+
+#[tauri::command(async)]
+pub fn ranger(webview: Webview, id: i64, parent: Option<i64>) -> Resultat<()> {
+    garde(&webview)?
+        .state::<Etat>()
+        .donnees
+        .deplacer(id, parent)
+}
+
+// [CMD-14]
+#[tauri::command(async)]
+pub fn visites(webview: Webview, texte: String, debut: u32) -> Resultat<Vec<Visite>> {
+    garde(&webview)?
+        .state::<Etat>()
+        .donnees
+        .historique(&texte, debut)
+}
+
+#[tauri::command(async)]
+pub fn oublier(webview: Webview, url: Option<String>) -> Resultat<()> {
+    garde(&webview)?
+        .state::<Etat>()
+        .donnees
+        .oublier(url.as_deref())
+}
+
+// [CMD-15]
+#[tauri::command(async)]
+pub fn effacer(webview: Webview, quoi: String) -> Resultat<()> {
+    let app = garde(&webview)?;
+    match quoi.as_str() {
+        "sites" => protection::effacer(&webview, false),
+        "saisies" => protection::effacer(&webview, true),
+        "historique" => app.state::<Etat>().donnees.oublier(None),
+        _ => Err(Erreur::Reglage("rien à effacer")),
+    }
+}
+
+// [CMD-16]
+#[tauri::command(async)]
+pub fn sources(webview: Webview) -> Resultat<Vec<Source>> {
+    garde(&webview)?;
+    Ok(reprise::sources())
+}
+
+#[derive(Serialize)]
+pub struct Bilan {
+    favoris: usize,
+    visites: usize,
+}
+
+// [CMD-17]
+#[tauri::command(async)]
+pub fn importer(webview: Webview, cle: String, favoris: bool, visites: bool) -> Resultat<Bilan> {
+    let app = garde(&webview)?;
+    let source = reprise::sources()
+        .into_iter()
+        .find(|s| s.cle == cle)
+        .ok_or(Erreur::Reglage("ce navigateur est introuvable"))?;
+    let donnees = &app.state::<Etat>().donnees;
+    Ok(Bilan {
+        favoris: if favoris {
+            donnees.importer_favoris(&source.nom, &source.favoris()?)?
+        } else {
+            0
+        },
+        visites: if visites {
+            donnees.importer_visites(&source.visites()?)?
+        } else {
+            0
+        },
+    })
 }

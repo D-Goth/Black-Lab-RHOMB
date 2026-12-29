@@ -3,6 +3,10 @@
 Première version, encore expérimentale.
 
 - Onglets sur le côté, avec mise en veille, réouverture au démarrage et raccourcis clavier.
+- Colonne réglable à la souris, à cacher avec `Ctrl+B`.
+- Favoris en dossiers et historique, avec import depuis onze navigateurs.
+- Mots de passe et formulaires remplis par le moteur, au choix.
+- Proxy SOCKS5 ou HTTP.
 - Page de nouvel onglet avec recherche et raccourcis en losanges.
 - Vidéo détachée dans une petite fenêtre, par un bouton ou en changeant d'onglet.
 - Verre fumé réglable autour des pages, qui peut être coupé.
@@ -11,4 +15,4 @@ Première version, encore expérimentale.
 
 L'installateur n'est pas signé pour Windows : SmartScreen affiche un avertissement au premier lancement. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 
-Il n'y a pas encore de blocage des publicités, de favoris ni d'historique.
+Il n'y a pas encore de blocage des publicités ni d'extensions. Les mots de passe des autres navigateurs ne s'importent pas.

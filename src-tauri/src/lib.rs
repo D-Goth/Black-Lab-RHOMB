@@ -1,6 +1,7 @@
 mod adresse;
 mod clavier;
 mod commandes;
+mod donnees;
 mod erreurs;
 mod fond;
 mod maj;
@@ -8,6 +9,7 @@ mod onglets;
 mod pages;
 mod protection;
 mod reglages;
+mod reprise;
 mod session;
 mod video;
 
@@ -51,8 +53,8 @@ impl Place {
 // [APP-02]
 fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let dossier = app.path().app_config_dir()?;
-    let etat = Etat::nouveau(dossier.join("reglages.json"));
-    let moteur = protection::options(etat.smartscreen_au_depart);
+    let etat = Etat::nouveau(dossier.join("reglages.json"))?;
+    let moteur = etat.moteur.clone();
     app.manage(etat);
     let (largeur, hauteur) = app.primary_monitor()?.map_or((LARGEUR, HAUTEUR), |e| {
         let ecran = e.work_area().size.to_logical::<f64>(e.scale_factor());
@@ -70,7 +72,8 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .shadow(true)
         .build()?;
     let cadre = WebviewBuilder::new(CADRE, WebviewUrl::App("index.html".into()))
-        .additional_browser_args(moteur)
+        .additional_browser_args(&moteur)
+        .disable_drag_drop_handler()
         .auto_resize()
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
     let taille = fenetre
@@ -83,7 +86,14 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let poignee = app.handle().clone();
     pages::ecouter_clavier(&poignee, &vue)?;
-    tauri::async_runtime::spawn_blocking(move || ouvrir_demandees(poignee));
+    let interface = vue.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let reglages = poignee.state::<Etat>().depart.clone();
+        if let Err(e) = protection::regler(&interface, &reglages) {
+            eprintln!("R.H.O.M.B. : {e}");
+        }
+        ouvrir_demandees(poignee);
+    });
     Ok(())
 }
 
@@ -144,6 +154,17 @@ pub fn lancer() -> tauri::Result<()> {
             commandes::regler,
             commandes::chercher,
             commandes::mettre_a_jour,
+            commandes::redemarrer,
+            commandes::favoris,
+            commandes::favori,
+            commandes::dossier,
+            commandes::retirer,
+            commandes::ranger,
+            commandes::visites,
+            commandes::oublier,
+            commandes::effacer,
+            commandes::sources,
+            commandes::importer,
         ])
         .run(tauri::generate_context!())
 }

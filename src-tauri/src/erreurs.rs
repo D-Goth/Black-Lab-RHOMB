@@ -15,6 +15,12 @@ pub enum Erreur {
     Fond,
     #[error("Mise à jour impossible : {0}")]
     MiseAJour(String),
+    #[error("Lecture impossible. Fermez {0}, puis réessayez.")]
+    Occupe(String),
+    #[error("Ce fichier n'a pas le format attendu.")]
+    Format,
+    #[error("Base de données : {0}")]
+    Base(#[from] rusqlite::Error),
     #[error("Erreur système : {0}")]
     Systeme(String),
 }

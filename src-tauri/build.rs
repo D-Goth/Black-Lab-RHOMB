@@ -18,6 +18,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "regler",
         "chercher",
         "mettre_a_jour",
+        "redemarrer",
+        "favoris",
+        "favori",
+        "dossier",
+        "retirer",
+        "ranger",
+        "visites",
+        "oublier",
+        "effacer",
+        "sources",
+        "importer",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commandes))?;
     Ok(())

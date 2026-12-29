@@ -1,7 +1,8 @@
 use crate::adresse;
 use crate::clavier::{self, Action};
+use crate::donnees::Donnees;
 use crate::erreurs::{Erreur, Resultat};
-use crate::onglets::Onglets;
+use crate::onglets::{Onglet, Onglets};
 use crate::protection;
 use crate::reglages::Reglages;
 use crate::session::{self, Session};
@@ -58,15 +59,17 @@ pub struct Interieur {
 pub struct Etat {
     interieur: Mutex<Interieur>,
     pub fichier: PathBuf,
-    pub smartscreen_au_depart: bool,
+    pub depart: Reglages,
+    pub moteur: String,
+    pub donnees: Donnees,
     chemin_session: PathBuf,
     gardien: Mutex<Sender<Session>>,
 }
 
 impl Etat {
-    pub fn nouveau(fichier: PathBuf) -> Self {
+    pub fn nouveau(fichier: PathBuf) -> Resultat<Self> {
         let reglages = Reglages::charger(&fichier);
-        let smartscreen_au_depart = reglages.smartscreen;
+        let depart = reglages.clone();
         let session = fichier.with_file_name("session.json");
         let mut onglets = Onglets::default();
         if reglages.reprendre {
@@ -79,13 +82,15 @@ impl Etat {
             onglets,
             ..Default::default()
         };
-        Self {
+        Ok(Self {
             interieur: Mutex::new(interieur),
+            moteur: protection::options(&depart),
+            donnees: Donnees::ouvrir(&fichier.with_file_name("donnees.sqlite"))?,
+            depart,
             fichier,
-            smartscreen_au_depart,
             gardien: Mutex::new(session::gardien(session.clone())),
             chemin_session: session,
-        }
+        })
     }
 
     fn session(&self) -> Session {
@@ -152,29 +157,36 @@ pub fn page(app: &AppHandle, id: u32) -> Resultat<Webview> {
 fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
     let fenetre = app.get_window(FENETRE).ok_or(Erreur::Onglet)?;
     let etat = app.state::<Etat>();
-    let depart = etat.smartscreen_au_depart;
-    let (zone, smartscreen) = {
+    let (zone, reglages) = {
         let i = etat.lire();
-        (i.zone, i.reglages.smartscreen)
+        (i.zone, i.reglages.clone())
     };
     let (pour_titre, pour_page, pour_lien) = (app.clone(), app.clone(), app.clone());
     let vue = WebviewBuilder::new(etiquette(id), WebviewUrl::External(url))
-        .additional_browser_args(protection::options(depart))
+        .additional_browser_args(&etat.moteur)
         .zoom_hotkeys_enabled(true)
         .disable_drag_drop_handler()
         .on_navigation(adresse::permise)
         .on_document_title_changed(move |_, titre| {
-            modifier(&pour_titre, id, |o| {
-                o.titre = titre.chars().take(200).collect()
-            });
+            let titre: String = titre.chars().take(200).collect();
+            let url = modifier(&pour_titre, id, |o| o.titre = titre.clone());
+            if let Some(url) = url {
+                let _ = pour_titre.state::<Etat>().donnees.titrer(&url, &titre);
+            }
         })
         .on_page_load(move |_, charge| {
             let fini = charge.event() == PageLoadEvent::Finished;
             let url = charge.url().to_string();
+            let mut titre = String::new();
             modifier(&pour_page, id, |o| {
                 o.charge = !fini;
-                o.url = url;
+                o.url.clone_from(&url);
+                titre.clone_from(&o.titre);
             });
+            let etat = pour_page.state::<Etat>();
+            if fini && etat.lire().reglages.historique {
+                let _ = etat.donnees.visiter(&url, &titre);
+            }
         })
         .on_new_window(move |url, _| {
             if matches!(url.scheme(), "http" | "https") && adresse::permise(&url) {
@@ -187,17 +199,17 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
         });
     let vue = fenetre.add_child(vue, zone.position(), zone.taille())?;
     ecouter_clavier(app, &vue)?;
-    if !smartscreen {
-        protection::regler(&vue, false)?;
-    }
+    protection::regler(&vue, &reglages)?;
     Ok(())
 }
 
-fn modifier(app: &AppHandle, id: u32, change: impl FnOnce(&mut crate::onglets::Onglet)) {
-    if let Some(o) = app.state::<Etat>().lire().onglets.trouver(id) {
+fn modifier(app: &AppHandle, id: u32, change: impl FnOnce(&mut Onglet)) -> Option<String> {
+    let url = app.state::<Etat>().lire().onglets.trouver(id).map(|o| {
         change(o);
-    }
+        o.url.clone()
+    });
     annoncer(app);
+    url
 }
 
 // [PAG-05]
@@ -374,6 +386,12 @@ fn agir(app: &AppHandle, action: Action) -> Resultat<()> {
                 app.emit_to(EventTarget::webview(CADRE), "adresse", ())?;
             }
             Ok(())
+        }
+        Action::Colonne => Ok(app.emit_to(EventTarget::webview(CADRE), "colonne", ())?),
+        Action::Favori => Ok(app.emit_to(EventTarget::webview(CADRE), "favori", ())?),
+        Action::Historique => {
+            montrer(app, "reglages")?;
+            Ok(app.emit_to(EventTarget::webview(CADRE), "categorie", "historique")?)
         }
         Action::Voisin(pas) => {
             let id = etat.lire().onglets.voisin(pas);

@@ -80,10 +80,12 @@ const afficher = (nouveau) => {
   $("accueil").hidden = etat.interne !== "accueil";
   $("reglages").hidden = etat.interne !== "reglages";
   $("vers-reglages").classList.toggle("actif", etat.interne === "reglages");
-  for (const id of ["arriere", "avant", "recharger", "detacher"]) $(id).disabled = !page;
+  if (etat.interne === "reglages" && avant.interne !== "reglages") ouvrirCategorie(categorie);
+  for (const id of ["arriere", "avant", "recharger", "detacher", "marquer"]) $(id).disabled = !page;
   if (document.activeElement !== $("adresse") || avant.actif !== etat.actif || avant.interne !== etat.interne) {
     $("adresse").value = page && page.url !== "about:blank" ? page.url : "";
   }
+  etoiler();
   if (etat.interne === "accueil" && avant.interne !== "accueil") $("question").focus();
 };
 
@@ -100,6 +102,8 @@ $("barre").onsubmit = envoyer("adresse", () => (etat.interne ? "ouvrir" : "navig
 $("chercher").onsubmit = envoyer("question", () => "ouvrir");
 $("adresse").onfocus = () => setTimeout(() => $("adresse").select());
 $("nouveau").onclick = () => demander("interne", { page: "accueil" });
+$("colonne").onclick = () => changer({ colonne_visible: !regles.colonne_visible });
+$("marquer").onclick = () => demander("favori").then(chargerFavoris);
 $("vers-reglages").onclick = () => demander("interne", { page: "reglages" });
 $("arriere").onclick = () => demander("historique", { avant: false });
 $("avant").onclick = () => demander("historique", { avant: true });
@@ -121,6 +125,264 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 addEventListener("contextmenu", (e) => e.target.matches("input") || e.preventDefault());
+
+// [UII-15]
+let favoris = [];
+const ouverts = new Set();
+const etoiler = () => {
+  const page = etat.interne ? null : etat.liste.find((o) => o.id === etat.actif);
+  const connu = Boolean(page && favoris.some((f) => f.url === page.url));
+  $("marquer").classList.toggle("actif", connu);
+  $("marquer").setAttribute("aria-pressed", connu);
+};
+const chargerFavoris = async () => {
+  favoris = (await demander("favoris")) || [];
+  dessinerFavoris();
+  etoiler();
+};
+const ranger = (e, parent) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const id = Number(e.dataTransfer.getData("text/rhomb"));
+  if (id && id !== parent) demander("ranger", { id, parent }).then(chargerFavoris);
+};
+const cible = (zone, parent) => {
+  zone.ondragover = (e) => {
+    if (!e.dataTransfer.types.includes("text/rhomb")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (parent !== null) zone.classList.add("cible");
+  };
+  zone.ondragleave = () => zone.classList.remove("cible");
+  zone.ondrop = (e) => ranger(e, parent);
+};
+const ligneFavori = (f, niveau) => {
+  const div = document.createElement("div");
+  const dossier = f.url === null;
+  div.className = "fav";
+  div.style.setProperty("--n", Math.min(niveau, 6));
+  div.draggable = true;
+  div.ondragstart = (e) => {
+    e.stopPropagation();
+    e.dataTransfer.setData("text/rhomb", f.id);
+  };
+  const nom = f.titre || hote(f.url);
+  const va = bouton("va", "", () => {
+    if (!dossier) return demander("ouvrir", { texte: f.url });
+    if (!ouverts.delete(f.id)) ouverts.add(f.id);
+    dessinerFavoris();
+  });
+  va.title = dossier ? nom : `${nom}\n${f.url}`;
+  if (dossier) va.setAttribute("aria-expanded", ouverts.has(f.id));
+  const marque = dossier ? icone("range") : document.createElement("b");
+  if (!dossier) marque.textContent = hote(f.url)[0].toUpperCase();
+  const texte = document.createElement("span");
+  texte.textContent = nom;
+  va.append(marque, texte);
+  const otage = bouton("petit", `Supprimer ${nom}`, () => {
+    if (dossier && !otage.classList.contains("confirmer") && favoris.some((x) => x.parent === f.id)) {
+      otage.classList.add("confirmer");
+      return dire("Ce dossier n'est pas vide. Cliquez encore pour le supprimer avec son contenu.");
+    }
+    demander("retirer", { id: f.id }).then(chargerFavoris);
+  });
+  otage.append(icone("croix"));
+  div.append(va, otage);
+  if (dossier) cible(div, f.id);
+  return div;
+};
+const dessinerFavoris = () => {
+  const enfants = Map.groupBy(favoris, (f) => f.parent);
+  const lignes = [];
+  const ajouter = (parent, niveau) => {
+    for (const f of enfants.get(parent) || []) {
+      lignes.push(ligneFavori(f, niveau));
+      if (f.url === null && ouverts.has(f.id)) ajouter(f.id, niveau + 1);
+    }
+  };
+  ajouter(null, 0);
+  if (!lignes.length) {
+    const vide = document.createElement("p");
+    vide.className = "vide";
+    vide.textContent = "L'étoile ajoute la page affichée.";
+    lignes.push(vide);
+  }
+  $("favoris").replaceChildren(...lignes);
+};
+cible($("favoris"), null);
+$("nouveau-dossier").onclick = () => {
+  $("nommer").hidden = !$("nommer").hidden;
+  $("nom-dossier").value = "";
+  if (!$("nommer").hidden) $("nom-dossier").focus();
+};
+$("nommer").onsubmit = (e) => {
+  e.preventDefault();
+  const titre = $("nom-dossier").value;
+  $("nommer").hidden = true;
+  if (titre.trim()) demander("dossier", { titre }).then(chargerFavoris);
+};
+$("nom-dossier").onkeydown = (e) => e.key === "Escape" && ($("nommer").hidden = true);
+
+// [UII-16]
+const LARGEUR = 264;
+const largeur = (x) => Math.round(Math.min(480, Math.max(180, x)));
+$("poignee").onpointerdown = (e) => {
+  $("poignee").setPointerCapture(e.pointerId);
+  document.body.classList.add("tire");
+  let cachee = false;
+  $("poignee").onpointermove = (m) => {
+    cachee = m.clientX < 110;
+    racine.style.setProperty("--colonne", `${largeur(m.clientX)}px`);
+  };
+  $("poignee").onlostpointercapture = (m) => {
+    $("poignee").onpointermove = null;
+    document.body.classList.remove("tire");
+    changer(cachee ? { colonne_visible: false } : { colonne: largeur(m.clientX) });
+  };
+};
+$("poignee").ondblclick = () => changer({ colonne: LARGEUR });
+$("poignee").onkeydown = (e) => {
+  const pas = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+  if (pas) changer({ colonne: largeur(regles.colonne + pas) });
+};
+
+// [UII-17]
+let categorie = "apparence";
+const ouvrirCategorie = (nom) => {
+  categorie = nom;
+  for (const b of document.querySelectorAll("[data-categorie]")) {
+    const choisie = b.dataset.categorie === nom;
+    b.classList.toggle("actif", choisie);
+    b.setAttribute("aria-current", choisie);
+  }
+  for (const p of document.querySelectorAll("[data-panneau]")) p.hidden = p.dataset.panneau !== nom;
+  if (nom === "historique") chargerVisites();
+  if (nom === "import") chargerSources();
+};
+for (const b of document.querySelectorAll("[data-categorie]")) b.onclick = () => ouvrirCategorie(b.dataset.categorie);
+
+// [UII-18]
+let debut = 0;
+let demande = 0;
+const quand = (s) => {
+  const d = new Date(s * 1000);
+  const jour = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString("fr-FR", jour ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" });
+};
+const chargerVisites = async (suite = false) => {
+  debut = suite ? debut + 100 : 0;
+  const tour = ++demande;
+  const liste = (await demander("visites", { texte: $("cherche-visites").value, debut })) || [];
+  if (tour !== demande) return;
+  const lignes = liste.map((v) => {
+    const div = document.createElement("div");
+    div.className = "visite";
+    const date = document.createElement("time");
+    date.textContent = quand(v.derniere);
+    const va = bouton("va", "", () => demander("ouvrir", { texte: v.url }));
+    const titre = document.createElement("span");
+    const adresse = document.createElement("small");
+    titre.textContent = v.titre || hote(v.url);
+    adresse.textContent = v.url;
+    va.append(titre, adresse);
+    const clore = bouton("petit", "Retirer de l'historique", () => demander("oublier", { url: v.url }).then(() => div.remove()));
+    clore.append(icone("croix"));
+    div.append(date, va, clore);
+    return div;
+  });
+  if (!suite) $("visites").replaceChildren();
+  if (!suite && !lignes.length) {
+    const vide = document.createElement("p");
+    vide.className = "note";
+    vide.textContent = $("cherche-visites").value ? "Aucune page ne correspond." : "Aucune page pour l'instant.";
+    lignes.push(vide);
+  }
+  $("visites").append(...lignes);
+  $("suite-visites").hidden = liste.length < 100;
+};
+$("cherche-visites").oninput = () => chargerVisites();
+$("suite-visites").onclick = () => chargerVisites(true);
+
+// [UII-19]
+for (const b of document.querySelectorAll("[data-effacer]")) {
+  const texte = b.textContent;
+  const annuler = () => {
+    b.classList.remove("confirmer");
+    b.textContent = texte;
+  };
+  b.onblur = annuler;
+  b.onclick = async () => {
+    if (!b.classList.contains("confirmer")) {
+      b.classList.add("confirmer");
+      b.textContent = "Confirmer";
+      return;
+    }
+    annuler();
+    try {
+      await invoke("effacer", { quoi: b.dataset.effacer });
+      dire("C'est effacé.");
+      if (b.dataset.effacer === "historique") chargerVisites();
+    } catch (e) {
+      dire(String(e));
+    }
+  };
+}
+
+// [UII-20]
+const chargerSources = async () => {
+  const liste = (await demander("sources")) || [];
+  $("sources").replaceChildren(
+    ...liste.map((s) => {
+      const div = document.createElement("div");
+      div.className = "ligne";
+      const nom = document.createElement("span");
+      const detail = document.createElement("small");
+      nom.append(s.nom, detail);
+      detail.textContent = `Profil ${s.profil}`;
+      const zone = document.createElement("span");
+      zone.className = "choix";
+      const b = bouton("", "", async () => {
+        const options = { cle: s.cle, favoris: $("prendre-favoris").checked, visites: $("prendre-visites").checked };
+        b.disabled = true;
+        b.textContent = "Import en cours";
+        try {
+          const bilan = await invoke("importer", options);
+          detail.textContent = `${bilan.favoris} favoris ajoutés, ${bilan.visites} pages d'historique lues.`;
+          chargerFavoris();
+        } catch (e) {
+          detail.textContent = String(e);
+        }
+        b.disabled = false;
+        b.textContent = "Importer";
+      });
+      b.textContent = "Importer";
+      zone.append(b);
+      div.append(nom, zone);
+      return div;
+    }),
+  );
+  if (!liste.length) {
+    const vide = document.createElement("p");
+    vide.className = "note";
+    vide.textContent = "Aucun autre navigateur trouvé sur cet ordinateur.";
+    $("sources").append(vide);
+  }
+};
+
+// [UII-21]
+$("former-proxy").onsubmit = async (e) => {
+  e.preventDefault();
+  const nouveau = { ...regles, proxy: $("proxy").value.trim() };
+  try {
+    const attend = await invoke("regler", { reglages: nouveau });
+    regles = nouveau;
+    peindre();
+    $("etat-proxy").textContent = attend ? "Enregistré. Redémarrez pour l'appliquer." : "Enregistré.";
+  } catch (erreur) {
+    $("etat-proxy").textContent = String(erreur);
+  }
+};
+$("redemarrer").onclick = () => demander("redemarrer");
 
 // [UII-06]
 const RACCOURCIS = [
@@ -174,6 +436,11 @@ const peindre = () => {
   poser("--durete", `${pale ? Math.max(regles.durete, 60) : regles.durete}%`);
   poser("--flou", `${regles.flou}px`);
   poser("--r", `${Math.round(regles.arrondi * 0.6)}px`);
+  poser("--colonne", `${regles.colonne}px`);
+  document.body.classList.toggle("sans-colonne", !regles.colonne_visible);
+  $("colonne").setAttribute("aria-pressed", regles.colonne_visible);
+  $("poignee").setAttribute("aria-valuenow", regles.colonne);
+  $("proxy").value = regles.proxy;
   poser("--rg", `${Math.round(regles.arrondi * 0.85)}px`);
   racine.classList.toggle("pale", pale);
   racine.classList.toggle("net", !regles.verre || matchMedia("(prefers-reduced-transparency:reduce)").matches);
@@ -214,7 +481,7 @@ const changer = (nouveau) => {
   peindre();
   clearTimeout(differe);
   differe = setTimeout(async () => {
-    if (await demander("regler", { reglages: regles })) dire("SmartScreen sera actif au prochain démarrage.");
+    if (await demander("regler", { reglages: regles })) dire("Ce réglage s'appliquera au prochain démarrage.");
   }, 250);
 };
 for (const champ of document.querySelectorAll("[data-regle]")) {
@@ -242,9 +509,18 @@ const chargerPapier = async () => {
 };
 
 // [UII-11]
-const mesurer = () => {
+let mesure = false;
+let encore = false;
+const mesurer = async () => {
+  if (mesure) return void (encore = true);
+  mesure = true;
   const r = $("page").getBoundingClientRect();
-  invoke("zone", { zone: { x: r.x, y: r.y, largeur: r.width, hauteur: r.height } }).catch(() => {});
+  await invoke("zone", { zone: { x: r.x, y: r.y, largeur: r.width, hauteur: r.height } }).catch(() => {});
+  mesure = false;
+  if (encore) {
+    encore = false;
+    mesurer();
+  }
 };
 
 // [UII-14]
@@ -274,12 +550,17 @@ const demarrer = async () => {
     $("adresse").focus();
     $("adresse").select();
   });
+  await listen("colonne", () => $("colonne").click());
+  await listen("favori", () => $("marquer").click());
+  await listen("categorie", (e) => ouvrirCategorie(e.payload));
   await listen("maj", (e) => ($("installer").querySelector("span").textContent = `Téléchargement ${e.payload} %`));
   regles = await invoke("reglages");
   peindre();
   new ResizeObserver(mesurer).observe($("page"));
   mesurer();
+  ouvrirCategorie(categorie);
   afficher(await invoke("etat"));
+  chargerFavoris();
   placer(await invoke("place"));
   await chargerPapier();
   if (regles.maj_auto) chercherMaj(false);

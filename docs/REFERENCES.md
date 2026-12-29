@@ -201,6 +201,168 @@ Installe la nouvelle version, après avoir enregistré les onglets.
 pub async fn mettre_a_jour(webview: Webview) -> Resultat<()> {
 ```
 
+### CMD-12
+
+Liste les favoris et les dossiers. Refuse, comme toutes les commandes, un appel qui ne vient pas de l'interface.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn favoris(webview: Webview) -> Resultat<Vec<Favori>> {
+```
+
+### CMD-13
+
+Ajoute la page active aux favoris, ou la retire si elle y est déjà. Suivent la création d'un dossier, la suppression et le rangement.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn favori(webview: Webview) -> Resultat<bool> {
+```
+
+### CMD-14
+
+Rend l'historique par paquets de 100, filtré par le texte cherché. Suit l'oubli d'une page.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn visites(webview: Webview, texte: String, debut: u32) -> Resultat<Vec<Visite>> {
+```
+
+### CMD-15
+
+Efface les données des sites, les mots de passe et saisies, ou l'historique. Toute autre demande est refusée.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn effacer(webview: Webview, quoi: String) -> Resultat<()> {
+```
+
+### CMD-16
+
+Liste les profils des autres navigateurs trouvés sur l'ordinateur.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn sources(webview: Webview) -> Resultat<Vec<Source>> {
+```
+
+### CMD-17
+
+Importe les favoris et l'historique d'un profil. L'interface n'envoie que la clé du profil, jamais un chemin de fichier.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn importer(webview: Webview, cle: String, favoris: bool, visites: bool) -> Resultat<Bilan> {
+```
+
+## DON
+
+### DON-01
+
+Base SQLite locale des favoris et de l'historique, protégée par un verrou.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub struct Donnees(Mutex<Connection>);
+```
+
+### DON-02
+
+Arbre de favoris lu dans un autre navigateur, avant son enregistrement.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub enum Noeud {
+```
+
+### DON-03
+
+Ouvre la base et crée les tables. Une base abîmée est mise de côté, jamais supprimée, et remplacée par une base vide.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn ouvrir(fichier: &Path) -> Resultat<Self> {
+```
+
+### DON-04
+
+Lit les favoris et les dossiers dans leur ordre d'affichage.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn favoris(&self) -> Resultat<Vec<Favori>> {
+```
+
+### DON-05
+
+Ajoute ou retire l'adresse des favoris.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn basculer(&self, titre: &str, url: &str) -> Resultat<bool> {
+```
+
+### DON-06
+
+Range un favori ou un dossier dans un autre. Un dossier ne peut pas entrer dans lui-même ni dans l'un de ses sous-dossiers.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn deplacer(&self, id: i64, parent: Option<i64>) -> Resultat<()> {
+```
+
+### DON-07
+
+Enregistre les favoris importés dans un dossier au nom du navigateur, sans créer de doublon, et compte les ajouts.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn importer_favoris(&self, source: &str, noeuds: &[Noeud]) -> Resultat<usize> {
+```
+
+### DON-08
+
+Ajoute une visite ou augmente le compteur de la page. Seules les adresses web sont retenues.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn visiter(&self, url: &str, titre: &str) -> Resultat<()> {
+```
+
+### DON-09
+
+Cherche dans les titres et les adresses, de la page la plus récente à la plus ancienne.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn historique(&self, texte: &str, debut: u32) -> Resultat<Vec<Visite>> {
+```
+
+### DON-10
+
+Ajoute l'historique importé sans remplacer une visite plus récente.
+
+`src-tauri/src/donnees.rs`
+
+```rust
+pub fn importer_visites(&self, visites: &[Visite]) -> Resultat<usize> {
+```
+
 ## ERR
 
 ### ERR-01
@@ -500,7 +662,7 @@ Options de WebView2, identiques pour toutes les vues pendant une session (le mot
 `src-tauri/src/protection.rs`
 
 ```rust
-pub fn options(smartscreen: bool) -> &'static str {
+pub fn options(reglages: &Reglages) -> String {
 ```
 
 ### PRO-02
@@ -510,7 +672,37 @@ Active ou coupe SmartScreen dans une vue, à partir de la prochaine page. Le mot
 `src-tauri/src/protection.rs`
 
 ```rust
-pub fn regler(vue: &Webview, smartscreen: bool) -> Resultat<()> {
+pub fn regler(vue: &Webview, reglages: &Reglages) -> Resultat<()> {
+```
+
+### PRO-03
+
+Valide l'adresse du proxy avant de la passer au moteur : protocole, hôte et port seulement, pour qu'aucune autre option ne puisse s'y glisser.
+
+`src-tauri/src/protection.rs`
+
+```rust
+pub fn proxy(texte: &str) -> Option<String> {
+```
+
+### PRO-04
+
+Demande au moteur d'effacer les données des sites, ou les mots de passe et les saisies.
+
+`src-tauri/src/protection.rs`
+
+```rust
+pub fn effacer(vue: &Webview, mots_de_passe: bool) -> Resultat<()> {
+```
+
+### PRO-05
+
+Exécute une action sur le fil du moteur et attend sa réponse, avec une durée limite. Les blocs `unsafe` de ce fichier appellent l'API de WebView2, qui n'existe pas dans Tauri.
+
+`src-tauri/src/protection.rs`
+
+```rust
+type Fin = Box<dyn Fn(windows_core::Result<()>)>;
 ```
 
 ## REG
@@ -563,6 +755,78 @@ pub fn enregistrer(&self, fichier: &Path) -> Resultat<()> {
 
 ```rust
 pub fn ecrire(fichier: &Path, contenu: &[u8]) -> Resultat<()> {
+```
+
+## REP
+
+### REP-01
+
+Profil d'un autre navigateur. Son dossier reste côté Rust et n'est pas envoyé à l'interface.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+pub struct Source {
+```
+
+### REP-02
+
+Navigateurs reconnus, avec l'emplacement de leurs profils.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+const CONNUS: [(&str, &str, &str, Famille); 11] = [
+```
+
+### REP-03
+
+Lit les favoris d'un profil.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+pub fn favoris(&self) -> Resultat<Vec<Noeud>> {
+```
+
+### REP-04
+
+Lit au plus 20 000 pages d'historique, les plus récentes d'abord.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+pub fn visites(&self) -> Resultat<Vec<Visite>> {
+```
+
+### REP-05
+
+Lit une copie temporaire de la base : le fichier d'origine n'est ni modifié ni bloqué. La copie disparaît après la lecture.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+fn avec_copie<T>(
+```
+
+### REP-06
+
+Convertit les favoris de la famille Chromium.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+fn chromium_favoris(json: &Value) -> Resultat<Vec<Noeud>> {
+```
+
+### REP-07
+
+Convertit les favoris de la famille Firefox, en descendant dans les dossiers.
+
+`src-tauri/src/reprise.rs`
+
+```rust
+fn firefox_favoris(base: &Connection, parent: Option<i64>, niveau: u8) -> Resultat<Vec<Noeud>> {
 ```
 
 ## SES
@@ -636,7 +900,7 @@ Colonne des onglets et barre du haut.
 `web/style.css`
 
 ```css
-aside{grid-row:1/3;display:flex;flex-direction:column;gap:8px;padding:10px 8px 10px 12px}
+aside{position:relative;grid-row:1/3;display:flex;flex-direction:column;gap:8px;padding:10px 8px 10px 12px}
 ```
 
 ### STY-05
@@ -646,7 +910,7 @@ Zone de la page et accueil en losanges.
 `web/style.css`
 
 ```css
-main{position:relative;margin:0 8px 8px 0}
+main{grid-area:2/2;position:relative;margin:0 8px 8px 0}
 ```
 
 ### STY-06
@@ -656,7 +920,17 @@ Réglages.
 `web/style.css`
 
 ```css
-#reglages{overflow:auto;padding:22px 28px;scrollbar-width:thin}
+#reglages{display:flex;overflow:hidden}
+```
+
+### STY-07
+
+Lignes de favoris et de dossiers, avec un retrait selon le niveau.
+
+`web/style.css`
+
+```css
+.fav{display:flex;align-items:center;height:36px;border-radius:var(--r);padding-left:calc(var(--n)*14px)}
 ```
 
 ## UII
@@ -768,7 +1042,7 @@ Envoie au programme la place réservée à la page.
 `web/app.js`
 
 ```js
-const mesurer = () => {
+let mesure = false;
 ```
 
 ### UII-12
@@ -799,6 +1073,76 @@ Recherche et installation des mises à jour.
 
 ```js
 const chercherMaj = async (demande) => {
+```
+
+### UII-15
+
+Favoris : dossiers repliables, étoile de la barre d'adresse, suppression et rangement par glisser-déposer.
+
+`web/app.js`
+
+```js
+let favoris = [];
+```
+
+### UII-16
+
+Largeur de la colonne. Glisser le bord la règle, l'amener tout à gauche la cache, un double-clic la remet à sa taille d'origine.
+
+`web/app.js`
+
+```js
+const LARGEUR = 264;
+```
+
+### UII-17
+
+Catégories des réglages. L'historique et la liste des navigateurs ne se chargent qu'à l'ouverture de leur page.
+
+`web/app.js`
+
+```js
+let categorie = "apparence";
+```
+
+### UII-18
+
+Page d'historique. Une réponse arrivée après une recherche plus récente est ignorée.
+
+`web/app.js`
+
+```js
+let debut = 0;
+```
+
+### UII-19
+
+Boutons d'effacement, qui demandent un second clic.
+
+`web/app.js`
+
+```js
+for (const b of document.querySelectorAll("[data-effacer]")) {
+```
+
+### UII-20
+
+Navigateurs trouvés et import, avec le bilan affiché sur la ligne.
+
+`web/app.js`
+
+```js
+const chargerSources = async () => {
+```
+
+### UII-21
+
+Enregistrement du proxy et redémarrage.
+
+`web/app.js`
+
+```js
+$("former-proxy").onsubmit = async (e) => {
 ```
 
 ## VID

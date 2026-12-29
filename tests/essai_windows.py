@@ -8,6 +8,7 @@ import io
 import json
 import os
 import pathlib
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,7 @@ SITES = ["https://black-lab.fr", "https://github.com/D-Goth", "https://v2.tauri.
 u32 = ctypes.windll.user32
 u32.SetProcessDPIAware()
 resume, echecs = [], []
-faulthandler.dump_traceback_later(480, exit=True)
+faulthandler.dump_traceback_later(660, exit=True)
 
 
 def noter(texte):
@@ -141,6 +142,40 @@ serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 8931), functools.partial
 threading.Thread(target=serveur.serve_forever, daemon=True).start()
 LOCAL = "http://127.0.0.1:8931"
 
+class Relais(http.server.BaseHTTPRequestHandler):
+    recues = []
+
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        self.recues.append(self.path)
+        corps = b"<title>Relais</title><h1>par le relais</h1>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def do_CONNECT(self):
+        self.recues.append(self.path)
+        self.send_error(502)
+
+
+def faux_chrome():
+    dossier = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Google/Chrome/User Data/Profile 9"
+    dossier.mkdir(parents=True, exist_ok=True)
+    lien = lambda nom, url: {"type": "url", "name": nom, "url": url}
+    barre = [lien("Page deux", f"{LOCAL}/deux.html"), {"type": "folder", "name": "Musique", "children": [lien("Suno", "https://suno.com/")]}]
+    racines = {"bookmark_bar": {"type": "folder", "name": "Barre de favoris", "children": barre}, "other": {"type": "folder", "name": "Autres", "children": []}}
+    (dossier / "Bookmarks").write_text(json.dumps({"roots": racines, "version": 1}), encoding="utf-8")
+    base = sqlite3.connect(dossier / "History")
+    base.execute("CREATE TABLE urls(id INTEGER PRIMARY KEY,url LONGVARCHAR,title LONGVARCHAR,visit_count INTEGER,typed_count INTEGER,last_visit_time INTEGER,hidden INTEGER DEFAULT 0)")
+    base.execute("INSERT INTO urls(url,title,visit_count,typed_count,last_visit_time) VALUES('https://exemple.fr/chrome','Venue de Chrome',4,1,?)", (int((time.time() - 86400 + 11644473600) * 1e6),))
+    base.commit()
+    base.close()
+
+
 installeur = glob.glob("src-tauri/target/release/bundle/nsis/*-setup.exe")[0]
 subprocess.run([installeur, "/S"], check=True, timeout=180)
 noter(f"## R.H.O.M.B. sous Windows\n\nInstallateur : {os.path.getsize(installeur) / 1048576:.1f} Mo · programme : {EXE.stat().st_size / 1048576:.1f} Mo\n")
@@ -149,6 +184,7 @@ for ruche in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
     with winreg.CreateKeyEx(ruche, r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as cle:
         winreg.SetValueEx(cle, "rhomb.exe", 0, winreg.REG_SZ, "--remote-debugging-port=9222")
 environnement = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=9222"}
+faux_chrome()
 app = subprocess.Popen([str(EXE), f"{LOCAL}/un.html", f"{LOCAL}/deux.html", f"{LOCAL}/video.html"], env=environnement)
 
 with sync_playwright() as pw:
@@ -253,6 +289,40 @@ with sync_playwright() as pw:
     time.sleep(1)
     fichier = pathlib.Path(os.environ["APPDATA"]) / "fr.black-lab.rhomb" / "reglages.json"
     verifier(json.loads(fichier.read_text(encoding="utf-8"))["nacre"] is False, "les réglages sont enregistrés")
+
+    noter("### Import, historique et effacement")
+    cadre.click("[data-categorie=import]")
+    ligne = cadre.locator("#sources .ligne", has_text="Profile 9")
+    attendre(lambda: ligne.count() == 1, "le profil de Chrome est trouvé", 10)
+    ligne.locator("button").click()
+    attendre(lambda: "ajoutés" in ligne.inner_text(), "import terminé", 20)
+    noter("  " + ligne.locator("small").inner_text())
+    verifier(cadre.locator(".fav", has_text="Chrome").count() == 1, "les favoris de Chrome sont dans leur dossier")
+    ligne.locator("button").click()
+    verifier(bool(attendre(lambda: ligne.inner_text().find("0 favoris") >= 0, "second import", 20)), "un second import n'ajoute pas de doublon")
+    cadre.locator(".fav .va", has_text="Chrome").click()
+    capture("12-import")
+    cadre.click("[data-categorie=historique]")
+    verifier(bool(attendre(lambda: cadre.locator(".visite", has_text="Venue de Chrome").count() == 1, "historique importé", 10)), "l'historique de Chrome est repris")
+    verifier(cadre.locator(".visite", has_text="un.html").count() == 1, "les pages vues sont dans l'historique")
+    capture("13-historique")
+    cadre.fill("#cherche-visites", "chrome")
+    time.sleep(1)
+    verifier(cadre.locator(".visite").count() == 1, "la recherche dans l'historique")
+    cadre.fill("#cherche-visites", "")
+    cadre.click("[data-categorie=saisie]")
+    cadre.click("[data-panneau=saisie] input[data-regle=mots_de_passe]")
+    time.sleep(1)
+    capture("14-saisie")
+    for panneau, quoi in (("saisie", "saisies"), ("confidentialite", "sites"), ("historique", "historique")):
+        cadre.click(f"[data-categorie={panneau}]")
+        cadre.evaluate("()=>{document.querySelector('#message').textContent=''}")
+        bouton = cadre.locator(f"[data-effacer={quoi}]")
+        bouton.click()
+        bouton.click()
+        attendre(lambda: cadre.locator("#message").text_content(), "réponse à l'effacement", 15)
+        verifier("effacé" in cadre.locator("#message").text_content(), f"effacer : {quoi} ({cadre.locator('#message').text_content()})")
+    verifier(cadre.locator(".visite").count() == 0, "l'historique est vide")
 u32.PostMessageW(principale, 0x10, 0, 0)
 try:
     app.wait(20)
@@ -296,14 +366,95 @@ with sync_playwright() as pw:
     verifier(nombre() == 2, "Ctrl+W")
     touches("ctrl", "shift", "t")
     verifier(nombre() == 3, "Ctrl+Maj+T rouvre l'onglet fermé")
+    vue = next(p for c in navigateur.contexts for p in c.pages if "127.0.0.1:8931" in p.url and p.evaluate("innerWidth") > 0)
+    place = lambda: cadre.evaluate("()=>document.querySelector('main').getBoundingClientRect().width")
+    avant = place()
+    touches("ctrl", "b")
+    verifier(cadre.locator("aside").is_hidden() and place() > avant + 200, "Ctrl+B cache la colonne")
+    verifier(abs(vue.evaluate("innerWidth") - place()) < 25, "la page prend la place libérée")
+    capture("15-sans-colonne")
+    touches("ctrl", "b")
+    verifier(cadre.locator("aside").is_visible(), "Ctrl+B la ramène")
+    echelle = cadre.evaluate("devicePixelRatio")
+    bord = cadre.locator("#poignee").bounding_box()
+    x, y = r.left + int((bord["x"] + 4) * echelle), r.top + int((bord["y"] + 200) * echelle)
+    pyautogui.moveTo(x, y)
+    pyautogui.mouseDown()
+    pyautogui.moveTo(x + int(110 * echelle), y, duration=0.6)
+    pyautogui.mouseUp()
+    time.sleep(1.5)
+    largeur = cadre.evaluate("()=>document.querySelector('aside').offsetWidth")
+    verifier(abs(largeur - 374) < 14, f"la colonne s'élargit à la souris, même au-dessus de la page ({largeur} px)")
+    verifier(abs(vue.evaluate("innerWidth") - place()) < 25, "la page suit")
+    capture("16-colonne-large")
+    pyautogui.click(r.right - 120, r.bottom - 120)
+    favoris = cadre.locator(".fav").count()
+    touches("ctrl", "d")
+    verifier(cadre.locator(".fav").count() == favoris + 1 and "actif" in cadre.locator("#marquer").get_attribute("class"), "Ctrl+D ajoute la page aux favoris")
     touches("ctrl", "l")
     verifier(cadre.evaluate("document.activeElement.id") == "adresse", "Ctrl+L")
     touches("ctrl", "t")
     verifier(cadre.locator("#accueil").is_visible() and cadre.evaluate("document.activeElement.id") == "question", "Ctrl+T")
     capture("11-raccourcis")
+    cadre.click("#onglets .onglet:nth-child(1) .va")
+    time.sleep(1.5)
+    pyautogui.click(r.right - 120, r.bottom - 120)
+    touches("ctrl", "h")
+    verifier(cadre.locator("[data-panneau=historique]").is_visible(), "Ctrl+H ouvre l'historique")
 arreter(app.pid)
 verifier(len(json.loads(SESSION.read_text(encoding="utf-8"))["onglets"]) == 3, "les onglets sont gardés même après un arrêt brutal")
 SESSION.unlink()
+
+noter("### Proxy et redémarrage")
+relais = http.server.ThreadingHTTPServer(("127.0.0.1", 8932), Relais)
+threading.Thread(target=relais.serve_forever, daemon=True).start()
+app = subprocess.Popen([str(EXE), "http://example.com/"], env=environnement)
+attendre(lambda: any("example.com" in u for u in adresses()), "une page ouverte sans proxy")
+time.sleep(3)
+verifier(not Relais.recues, "sans proxy, rien ne passe par le relais")
+rhombs = lambda: {p.pid for p in psutil.process_iter(["name"]) if p.info["name"] == "rhomb.exe"}
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    cadre = next(p for c in navigateur.contexts for p in c.pages if "tauri.localhost" in p.url)
+    verifier(cadre.evaluate("()=>document.querySelector('aside').offsetWidth") > 340, "la largeur de la colonne est gardée")
+    cadre.click("#vers-reglages")
+    cadre.click("[data-categorie=reseau]")
+    cadre.fill("#proxy", "nimporte quoi")
+    cadre.click("#former-proxy [type=submit]")
+    time.sleep(1)
+    noter("  Refus : " + cadre.locator("#etat-proxy").inner_text())
+    verifier("Enregistré" not in cadre.locator("#etat-proxy").inner_text(), "une adresse invalide est refusée")
+    cadre.fill("#proxy", "http://127.0.0.1:8932")
+    cadre.click("#former-proxy [type=submit]")
+    time.sleep(1)
+    verifier("Redémarrez" in cadre.locator("#etat-proxy").inner_text(), "le proxy attend un redémarrage")
+    capture("17-proxy")
+    anciens = rhombs()
+    try:
+        cadre.click("#redemarrer", timeout=5000)
+    except Exception as e:
+        print("coupure :", type(e).__name__, flush=True)
+attendre(lambda: rhombs() and not rhombs() & anciens, "R.H.O.M.B. redémarre")
+attendre(lambda: any("example.com" in u for u in adresses()), "l'onglet revient après le redémarrage")
+time.sleep(4)
+verifier(any("example.com" in u for u in Relais.recues), "après le redémarrage, la page passe par le relais")
+capture("18-relais")
+relais.shutdown()
+relais.server_close()
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    vues = [p for c in navigateur.contexts for p in c.pages]
+    page = next(p for p in vues if "example.com" in p.url)
+    try:
+        page.goto("http://example.com/direct", timeout=15000)
+        verifier(False, "relais coupé, la page ne passe pas en direct")
+    except Exception as e:
+        verifier("ERR_PROXY" in str(e), f"relais coupé, la page ne passe pas en direct ({str(e).splitlines()[0][-60:]})")
+for pid in rhombs():
+    arreter(pid)
+regles = json.loads(fichier.read_text(encoding="utf-8"))
+fichier.write_text(json.dumps({**regles, "proxy": ""}), encoding="utf-8")
+SESSION.unlink(missing_ok=True)
 
 noter("### Mémoire (trois mêmes sites, 25 s après l'ouverture)\n")
 mesures = {}

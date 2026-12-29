@@ -1,8 +1,9 @@
 use crate::erreurs::{Erreur, Resultat};
-use crate::pages::CADRE;
+use crate::pages::{CADRE, Etat};
+use crate::protection;
 use serde::Serialize;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, EventTarget};
+use tauri::{AppHandle, Emitter, EventTarget, Manager};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -28,10 +29,12 @@ async fn disponible(app: &AppHandle) -> Resultat<Option<Update>> {
     if !signee(app) {
         return Ok(None);
     }
-    let verification = app
-        .updater_builder()
-        .timeout(Duration::from_secs(20))
-        .build()?;
+    let mut verification = app.updater_builder().timeout(Duration::from_secs(20));
+    if let Some(proxy) = protection::proxy(&app.state::<Etat>().depart.proxy) {
+        let proxy = proxy.replacen("socks5://", "socks5h://", 1);
+        verification = verification.proxy(proxy.parse().map_err(|_| Erreur::Format)?);
+    }
+    let verification = verification.build()?;
     match verification.check().await {
         Ok(reponse) => Ok(reponse),
         Err(Error::ReleaseNotFound) => Ok(None),
