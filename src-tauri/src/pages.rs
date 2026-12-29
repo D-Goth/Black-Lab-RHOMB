@@ -14,6 +14,8 @@ use url::Url;
 
 pub const FENETRE: &str = "principale";
 pub const CADRE: &str = "cadre";
+// [PAG-10]
+pub const MOTEUR: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 // [PAG-01]
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -110,6 +112,7 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
     let zone = app.state::<Etat>().lire().zone;
     let (pour_titre, pour_page, pour_lien) = (app.clone(), app.clone(), app.clone());
     let vue = WebviewBuilder::new(etiquette(id), WebviewUrl::External(url))
+        .additional_browser_args(MOTEUR)
         .zoom_hotkeys_enabled(true)
         .disable_drag_drop_handler()
         .on_navigation(adresse::permise)

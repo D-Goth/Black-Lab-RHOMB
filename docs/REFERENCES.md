@@ -337,6 +337,16 @@ Ferme la vue de l'onglet et garde son adresse et son titre : la mémoire est ren
 pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
 ```
 
+### PAG-10
+
+Options de WebView2, identiques pour toutes les vues (le moteur l'exige). Ce sont celles de Tauri, sans la lecture automatique : un site ne lance pas de son avant un geste de l'utilisateur. SmartScreen est coupé, comme par défaut dans Tauri.
+
+`src-tauri/src/pages.rs`
+
+```rust
+pub const MOTEUR: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+```
+
 ## REG
 
 ### REG-01

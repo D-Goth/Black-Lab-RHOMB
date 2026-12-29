@@ -7,7 +7,7 @@ mod pages;
 mod reglages;
 mod video;
 
-use pages::{CADRE, Etat, FENETRE};
+use pages::{CADRE, Etat, FENETRE, MOTEUR};
 use serde::Serialize;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
@@ -57,6 +57,7 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .shadow(true)
         .build()?;
     let cadre = WebviewBuilder::new(CADRE, WebviewUrl::App("index.html".into()))
+        .additional_browser_args(MOTEUR)
         .auto_resize()
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
     let taille = fenetre
