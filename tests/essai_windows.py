@@ -1,7 +1,9 @@
+import base64
 import ctypes
 import functools
 import glob
 import http.server
+import io
 import os
 import pathlib
 import subprocess
@@ -37,21 +39,42 @@ def verifier(condition, message):
 
 
 def attendre(condition, message, duree=40):
-    fin = time.time() + duree
+    fin, derniere = time.time() + duree, None
     while time.time() < fin:
         try:
             if valeur := condition():
                 return valeur
-        except Exception:
-            pass
+        except Exception as e:
+            derniere = e
         time.sleep(0.4)
+    print("dernière erreur :", derniere, flush=True)
     verifier(False, message)
     return None
 
 
 def capture(nom):
     time.sleep(1)
-    ImageGrab.grab().save(SORTIE / f"{nom}.png")
+    image = ImageGrab.grab()
+    image.save(SORTIE / f"{nom}.png")
+    if os.environ.get("CAPTURES_DANS_LE_JOURNAL"):
+        petit, tampon = image.convert("RGB"), io.BytesIO()
+        petit.thumbnail((1100, 1100))
+        petit.save(tampon, "JPEG", quality=55)
+        texte = base64.b64encode(tampon.getvalue()).decode()
+        print(f"::group::capture {nom}", flush=True)
+        for i in range(0, len(texte), 4000):
+            print(f"IMG {nom} {texte[i:i + 4000]}")
+        print("::endgroup::", flush=True)
+
+
+def diagnostic(pid):
+    print("fenêtres :", [f for f in fenetres() if f[1] and f[2] > 50], flush=True)
+    try:
+        for p in famille(pid):
+            print("processus :", p.pid, p.status(), p.cmdline()[:1], [a for a in p.cmdline() if "debug" in a or "user-data" in a], flush=True)
+    except psutil.Error as e:
+        print("processus terminé :", e, flush=True)
+    print("ports :", [c.laddr.port for c in psutil.net_connections() if c.status == "LISTEN" and 9000 < c.laddr.port < 9999], flush=True)
 
 
 def fenetres():
@@ -118,6 +141,8 @@ with sync_playwright() as pw:
     navigateur = attendre(lambda: pw.chromium.connect_over_cdp("http://127.0.0.1:9222"), "connexion à l'application")
     if not navigateur:
         capture("echec")
+        print("code de sortie :", app.poll(), flush=True)
+        diagnostic(app.pid)
         sys.exit(1)
 
     def pages():

@@ -55,6 +55,7 @@ jobs:
       - name: Essai de la version installée
         env:
           PYTHONUTF8: 1
+          CAPTURES_DANS_LE_JOURNAL: 1
         run: |
           python -m pip install --quiet psutil pillow playwright
           python tests/essai_windows.py
