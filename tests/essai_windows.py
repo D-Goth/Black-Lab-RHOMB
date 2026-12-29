@@ -31,7 +31,7 @@ SITES = ["https://black-lab.fr", "https://github.com/D-Goth", "https://v2.tauri.
 u32 = ctypes.windll.user32
 u32.SetProcessDPIAware()
 resume, echecs = [], []
-faulthandler.dump_traceback_later(660, exit=True)
+faulthandler.dump_traceback_later(900, exit=True)
 
 
 def noter(texte):
@@ -516,6 +516,50 @@ for tour in range(6):
     u32.PostMessageW(next(f[0] for f in fenetres() if f[4] == app.pid and f[2] > 300), 0x10, 0, 0)
     app.wait(20)
 verifier(bons == 6, f"fermé puis rouvert aussitôt, le proxy suit toujours les réglages ({bons}/6)")
+relais = http.server.ThreadingHTTPServer(("127.0.0.1", 8932), Relais)
+threading.Thread(target=relais.serve_forever, daemon=True).start()
+SESSION.unlink(missing_ok=True)
+fichier.write_text(json.dumps({**regles, "proxy": ""}), encoding="utf-8")
+app = subprocess.Popen([str(EXE), "http://example.com/?tour"], env=environnement)
+bons = 0
+for tour in range(8):
+    voulu = tour % 2 == 0
+    pid = next(iter(rhombs()))
+    attendre(lambda: proxy_du_moteur(pid) is not None and any("example.com" in u for u in adresses()), "moteur prêt")
+    time.sleep(2)
+    with sync_playwright() as pw:
+        navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+        cadre = next(p for c in navigateur.contexts for p in c.pages if "tauri.localhost" in p.url)
+        cadre.click("#vers-reglages")
+        cadre.click("[data-categorie=reseau]")
+        cadre.fill("#proxy", "http://127.0.0.1:8932" if voulu else "")
+        cadre.click("#former-proxy [type=submit]")
+        time.sleep(0.5)
+        Relais.recues.clear()
+        try:
+            cadre.click("#redemarrer", timeout=5000)
+        except Exception as e:
+            print("coupure :", type(e).__name__, flush=True)
+    attendre(lambda: rhombs() and pid not in rhombs(), "redémarrage")
+    pid = next(iter(rhombs()))
+    attendre(lambda: proxy_du_moteur(pid) is not None, "nouveau moteur")
+    time.sleep(5)
+    adresse_vue = f"http://example.com/tour{tour}"
+    with sync_playwright() as pw:
+        navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+        page = next(p for c in navigateur.contexts for p in c.pages if "example.com" in p.url)
+        page.goto(adresse_vue, timeout=15000)
+    juste = proxy_du_moteur(pid) is voulu and (adresse_vue in Relais.recues) is voulu
+    bons += juste
+    if not juste:
+        print("tour", tour, "voulu", voulu, flush=True)
+        releve()
+verifier(bons == 8, f"huit redémarrages par le bouton, le proxy suit à chaque fois ({bons}/8)")
+for pid in rhombs():
+    arreter(pid)
+relais.shutdown()
+relais.server_close()
+SESSION.unlink(missing_ok=True)
 app = demarrer("")
 attendre(lambda: any("un.html" in u for u in adresses()), "première fenêtre")
 time.sleep(3)
