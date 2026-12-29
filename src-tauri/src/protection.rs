@@ -120,10 +120,10 @@ pub fn effacer(vue: &Webview, mots_de_passe: bool) -> Resultat<()> {
 
 // [PRO-05]
 #[cfg(windows)]
-type Fin = Box<dyn Fn(windows_core::Result<()>)>;
+pub type Fin = Box<dyn Fn(windows_core::Result<()>)>;
 
 #[cfg(windows)]
-fn sur_le_moteur(
+pub fn sur_le_moteur(
     vue: &Webview,
     action: impl FnOnce(tauri::webview::PlatformWebview, Fin) + Send + 'static,
 ) -> Resultat<()> {

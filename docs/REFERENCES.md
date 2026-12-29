@@ -439,6 +439,48 @@ Télécharge, vérifie la signature et lance l'installateur. Une signature fauss
 pub async fn installer(app: &AppHandle, avant: impl FnOnce()) -> Resultat<()> {
 ```
 
+## MOT
+
+### MOT-01
+
+Trace du dernier moteur lancé : son numéro de processus, sa date de création, qui évite de le confondre avec un autre, et ses options.
+
+`src-tauri/src/moteur.rs`
+
+```rust
+struct Lance {
+```
+
+### MOT-02
+
+Attend la fin de l'ancien moteur quand les options ont changé. WebView2 partage un même processus entre deux fenêtres : sans cette attente, une fenêtre rouverte aussitôt pouvait garder les anciennes options, donc naviguer sans le proxy demandé.
+
+`src-tauri/src/moteur.rs`
+
+```rust
+pub fn libre(fichier: &Path, options: &str) -> bool {
+```
+
+### MOT-03
+
+Note le moteur utilisé par l'interface, avant l'ouverture du premier onglet. Si l'ancien moteur ne se ferme pas, R.H.O.M.B. prévient et s'arrête au lieu de naviguer avec les mauvaises options.
+
+`src-tauri/src/moteur.rs`
+
+```rust
+pub fn noter(vue: &Webview, fichier: &Path, options: &str) -> Resultat<()> {
+```
+
+### MOT-04
+
+Appels à Windows : ouvrir un processus, lire sa date de création, attendre sa fin, afficher l'avertissement. Les blocs `unsafe` se limitent à ces fonctions ; le processus ouvert est refermé automatiquement.
+
+`src-tauri/src/moteur.rs`
+
+```rust
+mod systeme {
+```
+
 ## ONG
 
 ### ONG-01
@@ -702,7 +744,7 @@ Exécute une action sur le fil du moteur et attend sa réponse, avec une durée 
 `src-tauri/src/protection.rs`
 
 ```rust
-type Fin = Box<dyn Fn(windows_core::Result<()>)>;
+pub type Fin = Box<dyn Fn(windows_core::Result<()>)>;
 ```
 
 ## REG

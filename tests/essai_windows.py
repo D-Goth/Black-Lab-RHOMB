@@ -455,6 +455,38 @@ with sync_playwright() as pw:
 for pid in rhombs():
     arreter(pid)
 regles = json.loads(fichier.read_text(encoding="utf-8"))
+
+
+def proxy_du_moteur(pid):
+    lignes = [p.cmdline() for p in famille(pid) if p.name() == "msedgewebview2.exe"]
+    principales = [ligne for ligne in lignes if not any(a.startswith("--type=") for a in ligne)]
+    return any("--proxy-server" in a for a in principales[0]) if principales else None
+
+
+def demarrer(proxy):
+    fichier.write_text(json.dumps({**regles, "proxy": proxy}), encoding="utf-8")
+    return subprocess.Popen([str(EXE), f"{LOCAL}/un.html"], env=environnement)
+
+
+bons = 0
+for tour in range(6):
+    voulu = tour % 2 == 0
+    app = demarrer("http://127.0.0.1:8932" if voulu else "")
+    attendre(lambda: next((f for f in fenetres() if f[4] == app.pid and f[2] > 300), None) and proxy_du_moteur(app.pid) is not None, "relance rapide")
+    bons += proxy_du_moteur(app.pid) is voulu
+    time.sleep(3)
+    u32.PostMessageW(next(f[0] for f in fenetres() if f[4] == app.pid and f[2] > 300), 0x10, 0, 0)
+    app.wait(20)
+verifier(bons == 6, f"fermé puis rouvert aussitôt, le proxy suit toujours les réglages ({bons}/6)")
+app = demarrer("")
+attendre(lambda: any("un.html" in u for u in adresses()), "première fenêtre")
+time.sleep(3)
+seconde = demarrer("http://127.0.0.1:8932")
+time.sleep(20)
+verifier(proxy_du_moteur(seconde.pid) is None and any(f[4] == seconde.pid and f[1] == "R.H.O.M.B." for f in fenetres()), "une seconde fenêtre refuse de naviguer sans le proxy demandé")
+capture("19-refus")
+arreter(seconde.pid)
+arreter(app.pid)
 fichier.write_text(json.dumps({**regles, "proxy": ""}), encoding="utf-8")
 SESSION.unlink(missing_ok=True)
 

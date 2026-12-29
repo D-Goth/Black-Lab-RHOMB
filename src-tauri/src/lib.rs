@@ -5,6 +5,7 @@ mod donnees;
 mod erreurs;
 mod fond;
 mod maj;
+mod moteur;
 mod onglets;
 mod pages;
 mod protection;
@@ -54,8 +55,12 @@ impl Place {
 fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let dossier = app.path().app_config_dir()?;
     let etat = Etat::nouveau(dossier.join("reglages.json"))?;
-    let moteur = etat.moteur.clone();
+    let options = etat.moteur.clone();
     app.manage(etat);
+    let trace = dossier.join("moteur.json");
+    if !moteur::libre(&trace, &options) {
+        moteur::refuser();
+    }
     let (largeur, hauteur) = app.primary_monitor()?.map_or((LARGEUR, HAUTEUR), |e| {
         let ecran = e.work_area().size.to_logical::<f64>(e.scale_factor());
         (
@@ -72,7 +77,7 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .shadow(true)
         .build()?;
     let cadre = WebviewBuilder::new(CADRE, WebviewUrl::App("index.html".into()))
-        .additional_browser_args(&moteur)
+        .additional_browser_args(&options)
         .disable_drag_drop_handler()
         .auto_resize()
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
@@ -90,6 +95,9 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn_blocking(move || {
         let reglages = poignee.state::<Etat>().depart.clone();
         if let Err(e) = protection::regler(&interface, &reglages) {
+            eprintln!("R.H.O.M.B. : {e}");
+        }
+        if let Err(e) = moteur::noter(&interface, &trace, &options) {
             eprintln!("R.H.O.M.B. : {e}");
         }
         ouvrir_demandees(poignee);
