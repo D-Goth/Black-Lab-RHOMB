@@ -49,7 +49,7 @@ pub struct Place {
 
 ### APP-02
 
-Crée la fenêtre sans bordure et la vue de l'interface, qui occupe toute la fenêtre. Cette vue ne peut pas naviguer ailleurs.
+Crée la fenêtre sans bordure, jamais plus grande que l'écran, et la vue de l'interface, qui occupe toute la fenêtre. Cette vue ne peut pas naviguer ailleurs.
 
 `src-tauri/src/lib.rs`
 

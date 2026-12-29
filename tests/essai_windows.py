@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import winreg
 from ctypes import wintypes
 
 import psutil
@@ -134,6 +135,9 @@ installeur = glob.glob("src-tauri/target/release/bundle/nsis/*-setup.exe")[0]
 subprocess.run([installeur, "/S"], check=True, timeout=180)
 noter(f"## R.H.O.M.B. sous Windows\n\nInstallateur : {os.path.getsize(installeur) / 1048576:.1f} Mo · programme : {EXE.stat().st_size / 1048576:.1f} Mo\n")
 
+for ruche in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+    with winreg.CreateKeyEx(ruche, r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments", 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as cle:
+        winreg.SetValueEx(cle, "rhomb.exe", 0, winreg.REG_SZ, "--remote-debugging-port=9222")
 environnement = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=9222"}
 app = subprocess.Popen([str(EXE), f"{LOCAL}/un.html", f"{LOCAL}/deux.html", f"{LOCAL}/video.html"], env=environnement)
 

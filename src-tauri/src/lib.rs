@@ -48,9 +48,16 @@ impl Place {
 fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let dossier = app.path().app_config_dir()?;
     app.manage(Etat::nouveau(dossier.join("reglages.json")));
+    let (largeur, hauteur) = app.primary_monitor()?.map_or((LARGEUR, HAUTEUR), |e| {
+        let ecran = e.work_area().size.to_logical::<f64>(e.scale_factor());
+        (
+            LARGEUR.min(ecran.width * 0.92),
+            HAUTEUR.min(ecran.height * 0.92),
+        )
+    });
     let fenetre = WindowBuilder::new(app, FENETRE)
         .title("R.H.O.M.B.")
-        .inner_size(LARGEUR, HAUTEUR)
+        .inner_size(largeur, hauteur)
         .min_inner_size(760.0, 480.0)
         .center()
         .decorations(false)
