@@ -1132,7 +1132,7 @@ Navigateurs trouvés et import, avec le bilan affiché sur la ligne.
 `web/app.js`
 
 ```js
-const chargerSources = async () => {
+const compte = (n, un, plusieurs) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 ```
 
 ### UII-21

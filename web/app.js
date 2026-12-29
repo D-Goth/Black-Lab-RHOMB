@@ -329,6 +329,7 @@ for (const b of document.querySelectorAll("[data-effacer]")) {
 }
 
 // [UII-20]
+const compte = (n, un, plusieurs) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 const chargerSources = async () => {
   const liste = (await demander("sources")) || [];
   $("sources").replaceChildren(
@@ -338,7 +339,8 @@ const chargerSources = async () => {
       const nom = document.createElement("span");
       const detail = document.createElement("small");
       nom.append(s.nom, detail);
-      detail.textContent = `Profil ${s.profil}`;
+      const profil = `Profil ${s.profil}`;
+      detail.textContent = profil;
       const zone = document.createElement("span");
       zone.className = "choix";
       const b = bouton("", "", async () => {
@@ -347,10 +349,10 @@ const chargerSources = async () => {
         b.textContent = "Import en cours";
         try {
           const bilan = await invoke("importer", options);
-          detail.textContent = `${bilan.favoris} favoris ajoutés, ${bilan.visites} pages d'historique lues.`;
+          detail.textContent = `${profil} · ${compte(bilan.favoris, "favori ajouté", "favoris ajoutés")}, ${compte(bilan.visites, "page d'historique lue", "pages d'historique lues")}`;
           chargerFavoris();
         } catch (e) {
-          detail.textContent = String(e);
+          detail.textContent = `${profil} · ${e}`;
         }
         b.disabled = false;
         b.textContent = "Importer";
