@@ -5,6 +5,7 @@ Première version, encore expérimentale.
 - Onglets sur le côté, avec mise en veille, réouverture au démarrage et raccourcis clavier.
 - Colonne réglable à la souris, à cacher avec `Ctrl+B`.
 - Favoris en dossiers et historique, avec import depuis onze navigateurs.
+- Dossier de favoris ouvert en onglets, en ajoutant ou en remplaçant ceux du moment.
 - Mots de passe et formulaires remplis par le moteur, au choix.
 - Proxy SOCKS5 ou HTTP.
 - Page de nouvel onglet avec recherche et raccourcis en losanges.

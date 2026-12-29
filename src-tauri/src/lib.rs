@@ -168,6 +168,7 @@ pub fn lancer() -> tauri::Result<()> {
             commandes::dossier,
             commandes::retirer,
             commandes::ranger,
+            commandes::deployer,
             commandes::visites,
             commandes::oublier,
             commandes::effacer,

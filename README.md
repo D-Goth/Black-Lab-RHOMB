@@ -12,6 +12,7 @@
 - Onglets sur le côté, dans une seule fenêtre, avec mise en veille à la main pour rendre la mémoire.
 - Colonne réglable à la souris, que `Ctrl+B` cache et ramène.
 - Favoris en dossiers au-dessus des onglets, historique avec recherche.
+- Dossier ouvert en un clic : ses liens s'ajoutent aux onglets ou les remplacent. Seul le premier se charge, les autres attendent en veille.
 - Import des favoris et de l'historique de Chrome, Edge, Brave, Vivaldi, Chromium, Opera, Opera GX, Firefox, Zen, LibreWolf et Waterfox.
 - Mots de passe et formulaires remplis par le moteur, si vous l'activez pour les mots de passe.
 - Proxy SOCKS5 ou HTTP pour les pages.

@@ -127,8 +127,10 @@ addEventListener("keydown", (e) => {
 addEventListener("contextmenu", (e) => e.target.matches("input") || e.preventDefault());
 
 // [UII-15]
+const compte = (n, un, plusieurs) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 let favoris = [];
 const ouverts = new Set();
+let attente = null;
 const etoiler = () => {
   const page = etat.interne ? null : etat.liste.find((o) => o.id === etat.actif);
   const connu = Boolean(page && favoris.some((f) => f.url === page.url));
@@ -187,8 +189,42 @@ const ligneFavori = (f, niveau) => {
     demander("retirer", { id: f.id }).then(chargerFavoris);
   });
   otage.append(icone("croix"));
-  div.append(va, otage);
+  div.append(va);
+  if (dossier && favoris.some((x) => x.parent === f.id && x.url !== null)) {
+    const tout = bouton("petit", `Ouvrir les liens de ${nom} en onglets`, () => {
+      if (!etat.liste.length) return deployer(f.id, false);
+      attente = attente === f.id ? null : f.id;
+      dessinerFavoris();
+    });
+    tout.append(icone("deployer"));
+    div.append(tout);
+  }
+  div.append(otage);
   if (dossier) cible(div, f.id);
+  return div;
+};
+const deployer = (id, remplacer) => {
+  attente = null;
+  dessinerFavoris();
+  return demander("deployer", { id, remplacer });
+};
+const question = (f) => {
+  const div = document.createElement("div");
+  div.className = "poser";
+  const texte = document.createElement("p");
+  const n = favoris.filter((x) => x.parent === f.id && x.url !== null).length;
+  texte.textContent = `${compte(Math.min(n, 100), "lien", "liens")} à ouvrir. Que faire des onglets actuels ?`;
+  const zone = document.createElement("div");
+  zone.className = "choix";
+  for (const [nom, titre, remplacer] of [
+    ["Remplacer", "Ferme les onglets actuels et libère leur mémoire", true],
+    ["Ajouter", "Garde les onglets actuels", false],
+  ]) {
+    const b = bouton("", titre, () => deployer(f.id, remplacer));
+    b.textContent = nom;
+    zone.append(b);
+  }
+  div.append(texte, zone);
   return div;
 };
 const dessinerFavoris = () => {
@@ -197,6 +233,7 @@ const dessinerFavoris = () => {
   const ajouter = (parent, niveau) => {
     for (const f of enfants.get(parent) || []) {
       lignes.push(ligneFavori(f, niveau));
+      if (attente === f.id) lignes.push(question(f));
       if (f.url === null && ouverts.has(f.id)) ajouter(f.id, niveau + 1);
     }
   };
@@ -329,7 +366,6 @@ for (const b of document.querySelectorAll("[data-effacer]")) {
 }
 
 // [UII-20]
-const compte = (n, un, plusieurs) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 const chargerSources = async () => {
   const liste = (await demander("sources")) || [];
   $("sources").replaceChildren(

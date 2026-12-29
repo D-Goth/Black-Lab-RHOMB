@@ -243,6 +243,25 @@ pub fn ranger(webview: Webview, id: i64, parent: Option<i64>) -> Resultat<()> {
         .deplacer(id, parent)
 }
 
+// [CMD-18]
+#[tauri::command(async)]
+pub fn deployer(webview: Webview, id: i64, remplacer: bool) -> Resultat<()> {
+    let app = garde(&webview)?;
+    let pages: Vec<(String, String)> = app
+        .state::<Etat>()
+        .donnees
+        .favoris()?
+        .into_iter()
+        .filter(|f| f.parent == Some(id))
+        .filter_map(|f| Some((f.url?, f.titre)))
+        .take(100)
+        .collect();
+    if pages.is_empty() {
+        return Err(Erreur::Vide);
+    }
+    pages::deployer(&app, pages, remplacer)
+}
+
 // [CMD-14]
 #[tauri::command(async)]
 pub fn visites(webview: Webview, texte: String, debut: u32) -> Resultat<Vec<Visite>> {

@@ -17,6 +17,8 @@ pub enum Erreur {
     MiseAJour(String),
     #[error("Lecture impossible. Fermez {0}, puis réessayez.")]
     Occupe(String),
+    #[error("Ce dossier ne contient aucun lien.")]
+    Vide,
     #[error("Ce fichier n'a pas le format attendu.")]
     Format,
     #[error("Base de données : {0}")]

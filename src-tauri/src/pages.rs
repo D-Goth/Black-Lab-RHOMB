@@ -300,6 +300,20 @@ pub fn fermer(app: &AppHandle, id: u32) -> Resultat<()> {
 }
 
 // [PAG-09]
+pub fn deployer(app: &AppHandle, pages: Vec<(String, String)>, remplacer: bool) -> Resultat<()> {
+    let (anciens, premier) = app
+        .state::<Etat>()
+        .lire()
+        .onglets
+        .deployer(pages, remplacer);
+    for id in anciens {
+        if let Ok(vue) = page(app, id) {
+            vue.close()?;
+        }
+    }
+    activer(app, premier.ok_or(Erreur::Vide)?)
+}
+
 pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
     if app.state::<Etat>().lire().onglets.endormir(id) {
         page(app, id)?.close()?;

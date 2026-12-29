@@ -261,6 +261,16 @@ Importe les favoris et l'historique d'un profil. L'interface n'envoie que la cl�
 pub fn importer(webview: Webview, cle: String, favoris: bool, visites: bool) -> Resultat<Bilan> {
 ```
 
+### CMD-18
+
+Ouvre les liens d'un dossier de favoris, sans ses sous-dossiers et au plus 100, en les ajoutant aux onglets ou en les remplaçant.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn deployer(webview: Webview, id: i64, remplacer: bool) -> Resultat<()> {
+```
+
 ## DON
 
 ### DON-01
@@ -553,6 +563,16 @@ Reprend les onglets de la session précédente, tous en veille.
 pub fn reprendre(&mut self, session: Vec<(String, String)>, rang: usize) {
 ```
 
+### ONG-08
+
+Déploie un dossier. Les nouveaux onglets naissent en veille, donc sans occuper de mémoire, et une page déjà ouverte n'est pas doublée. Les onglets remplacés rejoignent ceux que `Ctrl+Maj+T` rouvre.
+
+`src-tauri/src/onglets.rs`
+
+```rust
+pub fn deployer(
+```
+
 ## PAG
 
 ### PAG-01
@@ -642,7 +662,7 @@ Ferme la vue de l'onglet et garde son adresse et son titre : la mémoire est ren
 `src-tauri/src/pages.rs`
 
 ```rust
-pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
+pub fn deployer(app: &AppHandle, pages: Vec<(String, String)>, remplacer: bool) -> Resultat<()> {
 ```
 
 ### PAG-11
@@ -962,7 +982,7 @@ Réglages.
 `web/style.css`
 
 ```css
-#reglages{display:flex;overflow:hidden}
+#reglages{display:flex;overflow:hidden;container-type:inline-size}
 ```
 
 ### STY-07
@@ -1124,7 +1144,7 @@ Favoris : dossiers repliables, étoile de la barre d'adresse, suppression et ran
 `web/app.js`
 
 ```js
-let favoris = [];
+const compte = (n, un, plusieurs) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 ```
 
 ### UII-16
@@ -1174,7 +1194,7 @@ Navigateurs trouvés et import, avec le bilan affiché sur la ligne.
 `web/app.js`
 
 ```js
-const compte = (n, un, plusieurs) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
+const chargerSources = async () => {
 ```
 
 ### UII-21

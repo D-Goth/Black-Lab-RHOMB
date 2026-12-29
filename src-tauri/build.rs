@@ -24,6 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "dossier",
         "retirer",
         "ranger",
+        "deployer",
         "visites",
         "oublier",
         "effacer",

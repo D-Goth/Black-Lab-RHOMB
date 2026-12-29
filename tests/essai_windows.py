@@ -391,6 +391,31 @@ with sync_playwright() as pw:
     capture("16-colonne-large")
     pyautogui.click(r.right - 120, r.bottom - 120)
     favoris = cadre.locator(".fav").count()
+    dossier = cadre.locator(".fav", has_text="Chrome").first
+    dossier.locator(".va").click()
+    essaim = cadre.locator(".fav", has_text="Barre de favoris")
+    if essaim.count():
+        dossier = essaim.first
+    dossier.hover()
+    dossier.locator("[aria-label^=Ouvrir]").click()
+    capture("20-dossier")
+    cadre.click(".poser button:has-text('Ajouter')")
+    time.sleep(2)
+    verifier(nombre() == 3 and rang() == 2, "ouvrir un dossier : une page déjà ouverte n'est pas doublée")
+    dossier.hover()
+    dossier.locator("[aria-label^=Ouvrir]").click()
+    cadre.click(".poser button:has-text('Remplacer')")
+    time.sleep(2)
+    verifier(nombre() == 1 and "deux.html" in cadre.input_value("#adresse"), "remplacer : seuls les liens du dossier restent")
+    verifier(sum("127.0.0.1:8931" in u for u in adresses()) == 1, "remplacer : les anciennes pages sont vraiment fermées")
+    pyautogui.click(r.right - 120, r.bottom - 120)
+    touches("ctrl", "shift", "t")
+    touches("ctrl", "shift", "t")
+    verifier(nombre() == 3, "Ctrl+Maj+T ramène les onglets remplacés")
+    cadre.locator(".fav .va", has_text="Chrome").first.click()
+    cadre.locator(".onglet .va", has_text="Page un").first.click()
+    time.sleep(1)
+    pyautogui.click(r.right - 120, r.bottom - 120)
     touches("ctrl", "d")
     verifier(cadre.locator(".fav").count() == favoris + 1 and "actif" in cadre.locator("#marquer").get_attribute("class"), "Ctrl+D ajoute la page aux favoris")
     touches("ctrl", "l")
@@ -439,6 +464,18 @@ with sync_playwright() as pw:
 attendre(lambda: rhombs() and not rhombs() & anciens, "R.H.O.M.B. redémarre")
 attendre(lambda: any("example.com" in u for u in adresses()), "l'onglet revient après le redémarrage")
 time.sleep(4)
+def releve():
+    for p in psutil.process_iter(["name", "pid", "ppid", "create_time"]):
+        try:
+            if p.info["name"] == "rhomb.exe" or (p.info["name"] == "msedgewebview2.exe" and not any(a.startswith("--type=") for a in p.cmdline())):
+                print("  ", p.info, [a for a in p.cmdline() if "proxy" in a or "://" in a], flush=True)
+        except psutil.Error:
+            pass
+    print("   réglages :", json.loads(fichier.read_text(encoding="utf-8"))["proxy"], "· moteur :", fichier.with_name("moteur.json").read_text(encoding="utf-8")[:300], flush=True)
+    print("   relais :", Relais.recues[:10], "· adresses :", adresses(), flush=True)
+
+
+releve()
 verifier(any("example.com" in u for u in Relais.recues), "après le redémarrage, la page passe par le relais")
 capture("18-relais")
 relais.shutdown()
@@ -448,7 +485,8 @@ with sync_playwright() as pw:
     vues = [p for c in navigateur.contexts for p in c.pages]
     page = next(p for p in vues if "example.com" in p.url)
     try:
-        page.goto("http://example.com/direct", timeout=15000)
+        reponse = page.goto("http://example.com/direct", timeout=15000)
+        print("   réponse :", reponse.status, reponse.server_addr(), reponse.from_service_worker, page.content()[:300], flush=True)
         verifier(False, "relais coupé, la page ne passe pas en direct")
     except Exception as e:
         verifier("ERR_PROXY" in str(e), f"relais coupé, la page ne passe pas en direct ({str(e).splitlines()[0][-60:]})")

@@ -81,14 +81,43 @@ impl Onglets {
     // [ONG-07]
     pub fn reprendre(&mut self, session: Vec<(String, String)>, rang: usize) {
         for (url, titre) in session {
-            let id = self.ajouter(&url);
-            if let Some(o) = self.trouver(id) {
-                o.titre = titre;
-                o.veille = true;
-                o.charge = false;
-            }
+            self.coucher(&url, titre);
         }
         self.actif = self.liste.get(rang).or(self.liste.last()).map(|o| o.id);
+    }
+
+    fn coucher(&mut self, url: &str, titre: String) -> u32 {
+        let id = self.ajouter(url);
+        if let Some(o) = self.trouver(id) {
+            o.titre = titre;
+            o.veille = true;
+            o.charge = false;
+        }
+        id
+    }
+
+    // [ONG-08]
+    pub fn deployer(
+        &mut self,
+        pages: Vec<(String, String)>,
+        remplacer: bool,
+    ) -> (Vec<u32>, Option<u32>) {
+        let mut anciens = Vec::new();
+        if remplacer {
+            anciens = self.liste.iter().map(|o| o.id).collect();
+            for id in anciens.iter().rev() {
+                self.retirer(*id);
+            }
+        }
+        let avant = self.actif;
+        let mut premier = None;
+        for (url, titre) in pages {
+            let ouvert = self.liste.iter().find(|o| o.url == url).map(|o| o.id);
+            let id = ouvert.unwrap_or_else(|| self.coucher(&url, titre));
+            premier.get_or_insert(id);
+        }
+        self.actif = avant;
+        (anciens, premier)
     }
 
     // [ONG-04]
@@ -164,6 +193,25 @@ mod tests {
         assert_eq!(o.actif, Some(1));
         o.reprendre(Vec::new(), 7);
         assert_eq!(o.actif, Some(2));
+    }
+
+    #[test]
+    fn un_dossier_s_ajoute_ou_remplace() {
+        let page = |u: &str| (u.to_owned(), String::new());
+        let mut o = trois();
+        let (fermes, premier) = o.deployer(vec![page("d"), page("b")], false);
+        assert_eq!(
+            (fermes, premier, o.liste.len(), o.actif),
+            (vec![], Some(4), 4, Some(3))
+        );
+        assert!(o.liste[3].veille && !o.liste[1].veille);
+        let (fermes, premier) = o.deployer(vec![page("b"), page("e")], true);
+        assert_eq!(
+            (fermes, premier, o.liste.len()),
+            (vec![1, 2, 3, 4], Some(5), 2)
+        );
+        assert!(o.liste.iter().all(|x| x.veille));
+        assert_eq!(o.rouvrir().as_deref(), Some("a"));
     }
 
     #[test]

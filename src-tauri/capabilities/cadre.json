@@ -12,6 +12,6 @@
     "allow-historique", "allow-recharger", "allow-endormir", "allow-zone", "allow-interne",
     "allow-video", "allow-fenetre", "allow-fond", "allow-place", "allow-reglages", "allow-regler",
     "allow-chercher", "allow-mettre-a-jour",
-    "allow-redemarrer", "allow-favoris", "allow-favori", "allow-dossier", "allow-retirer", "allow-ranger", "allow-visites", "allow-oublier", "allow-effacer", "allow-sources", "allow-importer"
+    "allow-redemarrer", "allow-favoris", "allow-favori", "allow-dossier", "allow-retirer", "allow-ranger", "allow-deployer", "allow-visites", "allow-oublier", "allow-effacer", "allow-sources", "allow-importer"
   ]
 }
