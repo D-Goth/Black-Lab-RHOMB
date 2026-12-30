@@ -385,6 +385,9 @@ pub fn demarrer(app: &AppHandle) {
 
 // [BOU-10]
 fn client(proxy: Option<String>) -> Resultat<reqwest::Client> {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
     let mut client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .https_only(true);
@@ -459,6 +462,18 @@ mod tests {
         assert!(condition("env_chromium") && condition("!env_firefox && ext_ublock"));
         assert!(!condition("env_mobile") && condition("env_mobile || true"));
         assert!(!valable("<html>") && !valable("! court"));
+    }
+
+    #[test]
+    #[ignore = "demande le réseau"]
+    fn telechargement() {
+        let d = tempfile::tempdir().unwrap();
+        let b = Bouclier::nouveau(d.path().into());
+        let c = client(None).unwrap();
+        let neuves = tauri::async_runtime::block_on(b.actualiser(&c)).unwrap();
+        assert_eq!(neuves, LISTES.len());
+        assert_eq!(tauri::async_runtime::block_on(b.actualiser(&c)).unwrap(), 0);
+        assert!(b.charger());
     }
 
     #[test]
