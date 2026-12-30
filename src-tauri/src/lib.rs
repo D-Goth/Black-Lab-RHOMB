@@ -1,5 +1,6 @@
 mod adresse;
 mod clavier;
+mod coffre;
 mod commandes;
 mod donnees;
 mod erreurs;
@@ -8,6 +9,7 @@ mod maj;
 mod moteur;
 mod onglets;
 mod pages;
+mod presse;
 mod protection;
 mod reglages;
 mod reprise;
@@ -174,6 +176,17 @@ pub fn lancer() -> tauri::Result<()> {
             commandes::effacer,
             commandes::sources,
             commandes::importer,
+            commandes::coffre,
+            commandes::coffre_creer,
+            commandes::coffre_ouvrir,
+            commandes::coffre_fermer,
+            commandes::coffre_ajouter,
+            commandes::coffre_retirer,
+            commandes::coffre_reveler,
+            commandes::coffre_copier,
+            commandes::coffre_importer,
+            commandes::coffre_ici,
+            commandes::coffre_remplir,
         ])
         .run(tauri::generate_context!())
 }

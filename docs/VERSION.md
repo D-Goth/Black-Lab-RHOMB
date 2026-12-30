@@ -6,6 +6,7 @@ Première version, encore expérimentale.
 - Colonne réglable à la souris, à cacher avec `Ctrl+B`.
 - Favoris en dossiers et historique, avec import depuis onze navigateurs.
 - Dossier de favoris ouvert en onglets, en ajoutant ou en remplaçant ceux du moment.
+- Coffre de mots de passe chiffré, avec import CSV et remplissage au clic.
 - Mots de passe et formulaires remplis par le moteur, au choix.
 - Proxy SOCKS5 ou HTTP.
 - Page de nouvel onglet avec recherche et raccourcis en losanges.
@@ -16,4 +17,4 @@ Première version, encore expérimentale.
 
 L'installateur n'est pas signé pour Windows : SmartScreen affiche un avertissement au premier lancement. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 
-Il n'y a pas encore de blocage des publicités ni d'extensions. Les mots de passe des autres navigateurs ne s'importent pas.
+Il n'y a pas encore de blocage des publicités ni d'extensions. Les mots de passe des autres navigateurs passent par leur export CSV.

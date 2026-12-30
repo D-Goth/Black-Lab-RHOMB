@@ -30,6 +30,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "effacer",
         "sources",
         "importer",
+        "coffre",
+        "coffre_creer",
+        "coffre_ouvrir",
+        "coffre_fermer",
+        "coffre_ajouter",
+        "coffre_retirer",
+        "coffre_reveler",
+        "coffre_copier",
+        "coffre_importer",
+        "coffre_ici",
+        "coffre_remplir",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commandes))?;
     Ok(())

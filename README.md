@@ -14,6 +14,7 @@
 - Favoris en dossiers au-dessus des onglets, historique avec recherche.
 - Dossier ouvert en un clic : ses liens s'ajoutent aux onglets ou les remplacent. Seul le premier se charge, les autres attendent en veille.
 - Import des favoris et de l'historique de Chrome, Edge, Brave, Vivaldi, Chromium, Opera, Opera GX, Firefox, Zen, LibreWolf et Waterfox.
+- Coffre de mots de passe chiffré, avec import CSV de Chrome, Edge, Firefox, Zen, Bitwarden ou KeePassXC, et remplissage au clic.
 - Mots de passe et formulaires remplis par le moteur, si vous l'activez pour les mots de passe.
 - Proxy SOCKS5 ou HTTP pour les pages.
 - Page de nouvel onglet avec recherche et raccourcis en losanges.
@@ -25,7 +26,7 @@
 
 ## Ce qui manque encore
 
-Blocage des publicités et des traqueurs, refus automatique des cookies, extensions, liste et import des mots de passe.
+Blocage des publicités et des traqueurs, refus automatique des cookies, extensions, enregistrement automatique des mots de passe dans le coffre.
 
 ## Vie privée
 
@@ -37,7 +38,11 @@ Vos onglets ouverts sont gardés sur votre ordinateur, dans `session.json`. L'op
 
 Vos favoris et votre historique sont dans `donnees.sqlite`, sur votre ordinateur, sans chiffrement. L'historique se coupe et s'efface dans les réglages.
 
-**Les mots de passe** ne sont enregistrés que si vous l'activez. WebView2 les garde alors dans son propre dossier.
+**Le coffre** (`coffre.json`) est chiffré avec XChaCha20-Poly1305. Sa clé vient de votre mot de passe principal, par Argon2id (64 Mio, 3 passes). Il se verrouille à la fermeture et après 15 minutes sans usage. Un compte n'est proposé que sur son site exact, et rien n'est rempli sans un clic. Le coffre ne protège pas d'un programme malveillant déjà actif dans votre session pendant qu'il est ouvert. Un mot de passe principal oublié ne se récupère pas.
+
+**Import CSV** : ce fichier contient vos mots de passe en clair et vous l'importez sous votre responsabilité. Supprimez-le ensuite. R.H.O.M.B. ne lit pas directement les mots de passe des autres navigateurs.
+
+**Le moteur** n'enregistre des mots de passe que si vous l'activez. WebView2 les garde alors dans son propre dossier.
 
 **Le proxy** ne concerne que R.H.O.M.B., pas le reste de l'ordinateur. Ce n'est pas un VPN.
 

@@ -8,7 +8,6 @@ pub enum Mode {
 }
 
 // [VID-01]
-#[cfg(any(windows, test))]
 fn script(mode: Mode) -> String {
     let depart = mode == Mode::Depart;
     format!(
@@ -22,7 +21,6 @@ fn script(mode: Mode) -> String {
 }
 
 // [VID-02]
-#[cfg(any(windows, test))]
 fn lire(reponse: &str) -> Resultat<bool> {
     let json: serde_json::Value = serde_json::from_str(reponse)?;
     match json["result"]["value"].as_str() {
@@ -43,14 +41,14 @@ fn lire(reponse: &str) -> Resultat<bool> {
 // [VID-03]
 #[cfg(windows)]
 #[allow(unsafe_code)]
-pub fn detacher(page: &Webview, mode: Mode) -> Resultat<bool> {
+pub fn evaluer(page: &Webview, expression: &str) -> Resultat<String> {
     use std::sync::mpsc::channel;
     use std::time::Duration;
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
     use windows_core::HSTRING;
 
     let options = serde_json::json!({
-        "expression": script(mode),
+        "expression": expression,
         "userGesture": true,
         "awaitPromise": true,
         "returnByValue": true,
@@ -79,15 +77,19 @@ pub fn detacher(page: &Webview, mode: Mode) -> Resultat<bool> {
         }
     })?;
     match retour.recv_timeout(Duration::from_secs(5)) {
-        Ok(Ok(json)) => lire(&json),
+        Ok(Ok(json)) => Ok(json),
         Ok(Err(e)) => Err(Erreur::Systeme(e)),
         Err(_) => Err(Erreur::Systeme("la page ne répond pas".into())),
     }
 }
 
 #[cfg(not(windows))]
-pub fn detacher(_page: &Webview, _mode: Mode) -> Resultat<bool> {
+pub fn evaluer(_page: &Webview, _expression: &str) -> Resultat<String> {
     Err(Erreur::Systeme("disponible sous Windows seulement".into()))
+}
+
+pub fn detacher(page: &Webview, mode: Mode) -> Resultat<bool> {
+    lire(&evaluer(page, &script(mode))?)
 }
 
 #[cfg(test)]

@@ -58,6 +58,22 @@ h2{margin:0;font-size:13px;font-weight:600;opacity:.85}
 #poignee::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;border-radius:1px;background:var(--accent);opacity:0;transition:opacity .15s}
 #poignee:hover::after,#poignee:focus-visible::after,.tire #poignee::after{opacity:1}
 .tire{cursor:ew-resize}
+/* [STY-08] */
+.compte{min-height:52px;display:flex;align-items:center;gap:6px}
+.compte+.compte{border-top:1px solid var(--bord)}
+.compte>span{flex:1;min-width:0;padding:6px 0}
+.compte>span *{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.compte code{font:inherit;user-select:text;white-space:normal;overflow-wrap:anywhere}
+.compte .petit{width:36px;height:40px;flex:none;display:grid;place-items:center;border-radius:var(--r)}
+.compte .petit:hover{background:var(--doux)}
+.compte .petit .i{width:17px;height:17px}
+#trousseau{margin:0 0 8px;max-height:260px;overflow:auto;flex:none}
+#trousseau .champ{margin-bottom:8px}
+#trousseau .choix{flex-direction:column}
+#trousseau .choix button{text-align:left;overflow:hidden;text-overflow:ellipsis}
+#perdre{margin-top:14px}
+#remplir.actif{background:var(--choisi)}
+button:disabled{opacity:.45}
 /* [STY-07] */
 .fav{display:flex;align-items:center;height:36px;border-radius:var(--r);padding-left:calc(var(--n)*14px)}
 .fav:hover{background:var(--doux)}

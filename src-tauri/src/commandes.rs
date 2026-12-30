@@ -1,16 +1,20 @@
 use crate::adresse;
+use crate::coffre::{self, Compte};
 use crate::donnees::{Favori, Visite};
 use crate::erreurs::{Erreur, Resultat};
 use crate::maj::{self, Reponse};
 use crate::pages::{self, CADRE, Etat, FENETRE, Instantane, Zone};
+use crate::presse;
 use crate::protection;
 use crate::reglages::Reglages;
 use crate::reprise::{self, Source};
 use crate::video::{self, Mode};
 use crate::{Place, fond as papier};
 use serde::Serialize;
+use std::time::Duration;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, Webview};
+use zeroize::Zeroizing;
 
 // [CMD-01]
 fn garde(source: &Webview) -> Resultat<AppHandle> {
@@ -287,6 +291,7 @@ pub fn effacer(webview: Webview, quoi: String) -> Resultat<()> {
         "sites" => protection::effacer(&webview, false),
         "saisies" => protection::effacer(&webview, true),
         "historique" => app.state::<Etat>().donnees.oublier(None),
+        "coffre" => app.state::<Etat>().coffre.effacer(),
         _ => Err(Erreur::Reglage("rien à effacer")),
     }
 }
@@ -325,4 +330,129 @@ pub fn importer(webview: Webview, cle: String, favoris: bool, visites: bool) -> 
             0
         },
     })
+}
+
+// [CMD-19]
+#[derive(Serialize)]
+pub struct Vue {
+    existe: bool,
+    ouvert: bool,
+    site: Option<String>,
+    comptes: Vec<Compte>,
+}
+
+#[tauri::command(async)]
+pub fn coffre(webview: Webview) -> Resultat<Vue> {
+    let app = garde(&webview)?;
+    let coffre = &app.state::<Etat>().coffre;
+    Ok(Vue {
+        existe: coffre.existe(),
+        ouvert: coffre.ouvert(),
+        site: None,
+        comptes: coffre.comptes(None),
+    })
+}
+
+// [CMD-20]
+fn surveiller(app: AppHandle, tour: u64) {
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(20));
+            match app.state::<Etat>().coffre.veiller(tour) {
+                Some(false) => {}
+                Some(true) => {
+                    let _ = app.emit_to(EventTarget::webview(CADRE), "coffre", ());
+                    return;
+                }
+                None => return,
+            }
+        }
+    });
+}
+
+#[tauri::command(async)]
+pub fn coffre_creer(webview: Webview, mot: String) -> Resultat<()> {
+    let app = garde(&webview)?;
+    let tour = app.state::<Etat>().coffre.creer(&Zeroizing::new(mot))?;
+    surveiller(app, tour);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn coffre_ouvrir(webview: Webview, mot: String) -> Resultat<()> {
+    let app = garde(&webview)?;
+    let tour = app.state::<Etat>().coffre.ouvrir(&Zeroizing::new(mot))?;
+    surveiller(app, tour);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn coffre_fermer(webview: Webview) -> Resultat<()> {
+    garde(&webview)?.state::<Etat>().coffre.fermer();
+    Ok(())
+}
+
+// [CMD-21]
+#[tauri::command(async)]
+pub fn coffre_ajouter(webview: Webview, site: String, compte: String, mot: String) -> Resultat<()> {
+    garde(&webview)?
+        .state::<Etat>()
+        .coffre
+        .ajouter(&site, &compte, &Zeroizing::new(mot))
+}
+
+#[tauri::command(async)]
+pub fn coffre_retirer(webview: Webview, id: u64) -> Resultat<()> {
+    garde(&webview)?.state::<Etat>().coffre.retirer(id)
+}
+
+#[tauri::command(async)]
+pub fn coffre_importer(webview: Webview, texte: String) -> Resultat<coffre::Bilan> {
+    garde(&webview)?
+        .state::<Etat>()
+        .coffre
+        .importer(&Zeroizing::new(texte))
+}
+
+// [CMD-22]
+#[tauri::command(async)]
+pub fn coffre_reveler(webview: Webview, id: u64) -> Resultat<String> {
+    let mot = garde(&webview)?.state::<Etat>().coffre.mot(id)?;
+    Ok(mot.to_string())
+}
+
+#[tauri::command(async)]
+pub fn coffre_copier(webview: Webview, id: u64) -> Resultat<()> {
+    let app = garde(&webview)?;
+    let mot = app.state::<Etat>().coffre.mot(id)?;
+    let fenetre = app.get_window(FENETRE).ok_or(Erreur::Onglet)?;
+    presse::copier(&fenetre, &mot)
+}
+
+// [CMD-23]
+#[tauri::command(async)]
+pub fn coffre_ici(webview: Webview) -> Resultat<Vue> {
+    let app = garde(&webview)?;
+    let coffre = &app.state::<Etat>().coffre;
+    let url = pages::page(&app, actif(&app).ok_or(Erreur::Onglet)?)?.url()?;
+    Ok(Vue {
+        existe: coffre.existe(),
+        ouvert: coffre.ouvert(),
+        site: url.host_str().map(Into::into),
+        comptes: coffre.comptes(Some(&url)),
+    })
+}
+
+#[tauri::command(async)]
+pub fn coffre_remplir(webview: Webview, id: u64) -> Resultat<String> {
+    let app = garde(&webview)?;
+    let page = pages::page(&app, actif(&app).ok_or(Erreur::Onglet)?)?;
+    let url = page.url()?;
+    let (compte, mot) = app.state::<Etat>().coffre.pour_la_page(id, &url)?;
+    let script = coffre::script(&url.origin().ascii_serialization(), &compte, &mot)?;
+    let reponse: serde_json::Value = serde_json::from_str(&video::evaluer(&page, &script)?)?;
+    Ok(reponse["result"]["value"]
+        .as_str()
+        .unwrap_or("aucun")
+        .into())
 }

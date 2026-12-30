@@ -17,6 +17,16 @@ pub enum Erreur {
     MiseAJour(String),
     #[error("Lecture impossible. Fermez {0}, puis réessayez.")]
     Occupe(String),
+    #[error("Mot de passe incorrect, ou coffre abîmé.")]
+    Coffre,
+    #[error("Le coffre est verrouillé.")]
+    Ferme,
+    #[error("Le coffre a changé dans une autre fenêtre. Verrouillez-le, puis rouvrez-le.")]
+    Perime,
+    #[error("Ce compte n'existe pas pour cette page.")]
+    Compte,
+    #[error("Colonnes introuvables : il faut au moins « url » et « password ».")]
+    Colonnes,
     #[error("Ce dossier ne contient aucun lien.")]
     Vide,
     #[error("Ce fichier n'a pas le format attendu.")]

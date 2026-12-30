@@ -1,5 +1,6 @@
 use crate::adresse;
 use crate::clavier::{self, Action};
+use crate::coffre::Coffre;
 use crate::donnees::Donnees;
 use crate::erreurs::{Erreur, Resultat};
 use crate::onglets::{Onglet, Onglets};
@@ -63,6 +64,7 @@ pub struct Etat {
     pub moteur: String,
     pub donnees: Donnees,
     chemin_session: PathBuf,
+    pub coffre: Coffre,
     gardien: Mutex<Sender<Session>>,
 }
 
@@ -85,6 +87,7 @@ impl Etat {
         Ok(Self {
             interieur: Mutex::new(interieur),
             moteur: protection::options(&depart),
+            coffre: Coffre::nouveau(fichier.with_file_name("coffre.json")),
             donnees: Donnees::ouvrir(&fichier.with_file_name("donnees.sqlite"))?,
             depart,
             fichier,

@@ -271,6 +271,178 @@ Ouvre les liens d'un dossier de favoris, sans ses sous-dossiers et au plus 100, 
 pub fn deployer(webview: Webview, id: i64, remplacer: bool) -> Resultat<()> {
 ```
 
+### CMD-19
+
+État du coffre et liste des comptes, sans les mots de passe.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub struct Vue {
+```
+
+### CMD-20
+
+Création, ouverture et fermeture du coffre. Un fil le verrouille après 15 minutes sans usage et prévient l'interface.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+fn surveiller(app: AppHandle, tour: u64) {
+```
+
+### CMD-21
+
+Ajout, suppression et import. L'interface envoie le texte du fichier CSV, jamais un chemin.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn coffre_ajouter(webview: Webview, site: String, compte: String, mot: String) -> Resultat<()> {
+```
+
+### CMD-22
+
+Rend un seul mot de passe à la fois, pour l'afficher, ou le copie sans le faire passer par l'interface.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn coffre_reveler(webview: Webview, id: u64) -> Resultat<String> {
+```
+
+### CMD-23
+
+Comptes de la page active et remplissage. L'adresse est lue dans le moteur, pas fournie par l'interface.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn coffre_ici(webview: Webview) -> Resultat<Vue> {
+```
+
+## COF
+
+### COF-01
+
+Compte du coffre. Son mot de passe est effacé de la mémoire quand la fiche disparaît.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+struct Fiche {
+```
+
+### COF-02
+
+Format du fichier : paramètres d'Argon2id, sel, nonce et contenu chiffré.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+struct Fichier {
+```
+
+### COF-03
+
+Tire la clé du mot de passe principal avec Argon2id. Des paramètres démesurés sont refusés, pour qu'un fichier piégé ne bloque pas l'ordinateur.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+fn deriver(mot: &str, sel: &[u8; 16], memoire: u32, passes: u32) -> Resultat<Zeroizing<[u8; 32]>> {
+```
+
+### COF-04
+
+Chiffre toutes les fiches avec XChaCha20-Poly1305 et un nonce neuf à chaque écriture. Les paramètres et le sel sont authentifiés avec le contenu.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+impl Ouvert {
+```
+
+### COF-05
+
+Crée le coffre sans jamais remplacer un coffre existant, ou l'ouvre. Un mauvais mot de passe et un fichier abîmé donnent le même message.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn creer(&self, mot: &str) -> Resultat<u64> {
+```
+
+### COF-06
+
+Verrouille le coffre resté sans usage. Le numéro de tour évite qu'un ancien fil ferme un coffre rouvert depuis.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn veiller(&self, tour: u64) -> Option<bool> {
+```
+
+### COF-07
+
+Applique un changement sur une copie, l'écrit, puis le retient. Refuse d'écrire si une autre fenêtre a changé le fichier entre-temps.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+fn modifier<T>(&self, action: impl FnOnce(&mut Vec<Fiche>) -> Resultat<T>) -> Resultat<T> {
+```
+
+### COF-08
+
+Ne donne un mot de passe à une page que si son site correspond.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn pour_la_page(&self, id: u64, page: &Url) -> Resultat<(String, Zeroizing<String>)> {
+```
+
+### COF-09
+
+Importe sans jamais remplacer un mot de passe déjà présent, et compte chaque cas.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn importer(&self, texte: &str) -> Resultat<Bilan> {
+```
+
+### COF-10
+
+Lit les exports CSV connus d'après leurs titres de colonnes, séparés par des virgules ou des points-virgules.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+fn lire_csv(texte: &str) -> Resultat<(Vec<Fiche>, usize)> {
+```
+
+### COF-11
+
+Compare le protocole, l'hôte et le port. Seul `www.` est ignoré. Un compte enregistré en HTTPS n'est jamais proposé en HTTP.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+fn origine(texte: &str) -> Option<String> {
+```
+
+### COF-12
+
+Prépare le remplissage. Le script vérifie l'origine dans la page elle-même : si elle a changé entre-temps, il s'arrête sans rien écrire.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn script(origine: &str, compte: &str, mot: &str) -> Resultat<Zeroizing<String>> {
+```
+
 ## DON
 
 ### DON-01
@@ -715,6 +887,28 @@ Exécute un raccourci.
 fn agir(app: &AppHandle, action: Action) -> Resultat<()> {
 ```
 
+## PRE
+
+### PRE-01
+
+Copie un mot de passe en demandant à Windows de l'exclure de l'historique et de la synchronisation, puis vide le presse-papiers après 30 secondes s'il n'a pas changé. Les blocs `unsafe` se limitent aux appels du presse-papiers.
+
+`src-tauri/src/presse.rs`
+
+```rust
+pub fn copier(fenetre: &Window, texte: &str) -> Resultat<()> {
+```
+
+### PRE-02
+
+Presse-papiers ouvert, refermé automatiquement même en cas d'erreur.
+
+`src-tauri/src/presse.rs`
+
+```rust
+struct Presse;
+```
+
 ## PRO
 
 ### PRO-01
@@ -995,6 +1189,16 @@ Lignes de favoris et de dossiers, avec un retrait selon le niveau.
 .fav{display:flex;align-items:center;height:36px;border-radius:var(--r);padding-left:calc(var(--n)*14px)}
 ```
 
+### STY-08
+
+Lignes de comptes et panneau de remplissage dans la colonne.
+
+`web/style.css`
+
+```css
+.compte{min-height:52px;display:flex;align-items:center;gap:6px}
+```
+
 ## UII
 
 ### UII-01
@@ -1207,6 +1411,36 @@ Enregistrement du proxy et redémarrage.
 $("former-proxy").onsubmit = async (e) => {
 ```
 
+### UII-22
+
+Coffre dans les réglages : création, ouverture, recherche, affichage, copie, ajout et suppression. Les champs se vident en quittant la page.
+
+`web/app.js`
+
+```js
+let coffre = { existe: false, ouvert: false, comptes: [] };
+```
+
+### UII-23
+
+Import CSV, possible seulement après avoir accepté la responsabilité, à chaque fichier.
+
+`web/app.js`
+
+```js
+$("accepter").onchange = () => ($("choisir-csv").disabled = !$("accepter").checked);
+```
+
+### UII-24
+
+Panneau de la clé : déverrouille le coffre et propose les comptes de la page, sans la quitter.
+
+`web/app.js`
+
+```js
+const cacherTrousseau = () => {
+```
+
 ## VID
 
 ### VID-01
@@ -1236,5 +1470,5 @@ Passe par le protocole de développement de WebView2, avec `userGesture` : un sc
 `src-tauri/src/video.rs`
 
 ```rust
-pub fn detacher(page: &Webview, mode: Mode) -> Resultat<bool> {
+pub fn evaluer(page: &Webview, expression: &str) -> Resultat<String> {
 ```

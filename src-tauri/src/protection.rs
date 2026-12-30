@@ -46,6 +46,7 @@ pub fn proxy(texte: &str) -> Option<String> {
 #[cfg(windows)]
 #[allow(unsafe_code)]
 pub fn regler(vue: &Webview, reglages: &Reglages) -> Resultat<()> {
+    use crate::pages::CADRE;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2Settings4, ICoreWebView2Settings8,
     };
@@ -53,8 +54,8 @@ pub fn regler(vue: &Webview, reglages: &Reglages) -> Resultat<()> {
 
     let (smartscreen, mots, formulaires) = (
         reglages.smartscreen,
-        reglages.mots_de_passe,
-        reglages.formulaires,
+        reglages.mots_de_passe && vue.label() != CADRE,
+        reglages.formulaires && vue.label() != CADRE,
     );
     sur_le_moteur(vue, move |vue, fini| {
         let fait = unsafe {

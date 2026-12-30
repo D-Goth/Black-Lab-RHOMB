@@ -80,8 +80,13 @@ const afficher = (nouveau) => {
   $("accueil").hidden = etat.interne !== "accueil";
   $("reglages").hidden = etat.interne !== "reglages";
   $("vers-reglages").classList.toggle("actif", etat.interne === "reglages");
+  if (avant.actif !== etat.actif || avant.interne !== etat.interne) cacherTrousseau();
+  if (avant.interne === "reglages" && etat.interne !== "reglages") {
+    fermerSaisies();
+    dessinerComptes();
+  }
   if (etat.interne === "reglages" && avant.interne !== "reglages") ouvrirCategorie(categorie);
-  for (const id of ["arriere", "avant", "recharger", "detacher", "marquer"]) $(id).disabled = !page;
+  for (const id of ["arriere", "avant", "recharger", "detacher", "marquer", "remplir"]) $(id).disabled = !page;
   if (document.activeElement !== $("adresse") || avant.actif !== etat.actif || avant.interne !== etat.interne) {
     $("adresse").value = page && page.url !== "about:blank" ? page.url : "";
   }
@@ -295,6 +300,8 @@ const ouvrirCategorie = (nom) => {
   for (const p of document.querySelectorAll("[data-panneau]")) p.hidden = p.dataset.panneau !== nom;
   if (nom === "historique") chargerVisites();
   if (nom === "import") chargerSources();
+  if (nom === "saisie") chargerCoffre();
+  else fermerSaisies();
 };
 for (const b of document.querySelectorAll("[data-categorie]")) b.onclick = () => ouvrirCategorie(b.dataset.categorie);
 
@@ -359,11 +366,205 @@ for (const b of document.querySelectorAll("[data-effacer]")) {
       await invoke("effacer", { quoi: b.dataset.effacer });
       dire("C'est effacé.");
       if (b.dataset.effacer === "historique") chargerVisites();
+      if (b.dataset.effacer === "coffre") chargerCoffre();
     } catch (e) {
       dire(String(e));
     }
   };
 }
+
+// [UII-22]
+let coffre = { existe: false, ouvert: false, comptes: [] };
+const fermerSaisies = () => {
+  for (const id of ["mot-1", "mot-2", "mot-coffre", "mot-neuf"]) $(id).value = "";
+  for (const e of document.querySelectorAll(".etat-coffre")) e.textContent = "";
+};
+const chargerCoffre = async () => {
+  coffre = (await demander("coffre")) || coffre;
+  $("creer-coffre").hidden = coffre.existe;
+  $("ouvrir-coffre").hidden = !coffre.existe || coffre.ouvert;
+  $("dedans").hidden = !coffre.ouvert;
+  $("perdre").hidden = !coffre.existe;
+  $("remplir").hidden = !coffre.existe;
+  if (!coffre.ouvert) $("trousseau").hidden = true;
+  dessinerComptes();
+};
+const ligneCompte = (c) => {
+  const div = document.createElement("div");
+  div.className = "compte";
+  const zone = document.createElement("span");
+  const site = document.createElement("span");
+  const detail = document.createElement("small");
+  site.textContent = hote(c.site);
+  site.title = c.site;
+  detail.textContent = c.compte || "Sans identifiant";
+  zone.append(site, detail);
+  let clair = null;
+  const voir = bouton("petit", "Afficher le mot de passe", async () => {
+    if (clair) {
+      clair.remove();
+      clair = null;
+      return;
+    }
+    const mot = await demander("coffre_reveler", { id: c.id });
+    if (typeof mot !== "string") return;
+    clair = document.createElement("code");
+    clair.textContent = mot;
+    zone.append(clair);
+  });
+  voir.append(icone("oeil"));
+  const copier = bouton("petit", "Copier le mot de passe", async () => {
+    try {
+      await invoke("coffre_copier", { id: c.id });
+      dire("Copié. Le presse-papiers se vide dans 30 secondes.");
+    } catch (e) {
+      dire(String(e));
+    }
+  });
+  copier.append(icone("copier"));
+  const oter = bouton("petit", "Supprimer ce compte", () => {
+    if (!oter.classList.contains("confirmer")) {
+      oter.classList.add("confirmer");
+      return dire("Cliquez encore pour supprimer ce compte.");
+    }
+    demander("coffre_retirer", { id: c.id }).then(chargerCoffre);
+  });
+  oter.onblur = () => oter.classList.remove("confirmer");
+  oter.append(icone("croix"));
+  div.append(zone, voir, copier, oter);
+  return div;
+};
+const dessinerComptes = () => {
+  const texte = $("cherche-comptes").value.trim().toLowerCase();
+  const liste = coffre.comptes.filter((c) => `${c.site} ${c.compte}`.toLowerCase().includes(texte));
+  $("comptes").replaceChildren(...liste.slice(0, 200).map(ligneCompte));
+  if (liste.length && liste.length <= 200) return;
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = liste.length ? `${liste.length - 200} autres comptes : précisez la recherche.` : "Aucun compte.";
+  $("comptes").append(note);
+};
+const formulaire = (id, champs, action) => {
+  $(id).onsubmit = async (e) => {
+    e.preventDefault();
+    const sortie = $(id).querySelector(".etat-coffre");
+    const valeurs = champs.map((c) => $(c).value);
+    sortie.textContent = "Un instant…";
+    try {
+      await action(...valeurs);
+      for (const c of champs) $(c).value = "";
+      sortie.textContent = "";
+      chargerCoffre();
+    } catch (erreur) {
+      sortie.textContent = erreur instanceof Error ? erreur.message : String(erreur);
+    }
+  };
+};
+formulaire("creer-coffre", ["mot-1", "mot-2"], (mot, encore) => {
+  if (mot !== encore) throw new Error("Les deux saisies sont différentes.");
+  return invoke("coffre_creer", { mot });
+});
+formulaire("ouvrir-coffre", ["mot-coffre"], (mot) => invoke("coffre_ouvrir", { mot }));
+formulaire("ajouter-compte", ["site-neuf", "compte-neuf", "mot-neuf"], (site, compte, mot) =>
+  invoke("coffre_ajouter", { site, compte, mot }),
+);
+$("cherche-comptes").oninput = dessinerComptes;
+$("verrouiller").onclick = () => demander("coffre_fermer").then(chargerCoffre);
+
+// [UII-23]
+$("accepter").onchange = () => ($("choisir-csv").disabled = !$("accepter").checked);
+$("choisir-csv").onclick = () => $("fichier-csv").click();
+$("fichier-csv").onchange = async () => {
+  const fichier = $("fichier-csv").files[0];
+  if (!fichier || !$("accepter").checked) return;
+  $("bilan-csv").textContent = "Import en cours";
+  try {
+    if (fichier.size > 20 * 1024 * 1024) throw new Error("Ce fichier est trop gros.");
+    const b = await invoke("coffre_importer", { texte: await fichier.text() });
+    const suite = [
+      [b.presents, "déjà présent", "déjà présents"],
+      [b.differents, "gardé tel quel : le coffre a un autre mot de passe", "gardés tels quels : le coffre a un autre mot de passe"],
+      [b.ignores, "ligne ignorée", "lignes ignorées"],
+    ].filter(([n]) => n);
+    const bilan = [compte(b.ajoutes, "compte ajouté", "comptes ajoutés"), ...suite.map((l) => compte(...l))].join(", ");
+    $("bilan-csv").textContent = `${bilan}. Supprimez maintenant « ${fichier.name} ».`;
+    chargerCoffre();
+  } catch (e) {
+    $("bilan-csv").textContent = e instanceof Error ? e.message : String(e);
+  }
+  $("fichier-csv").value = "";
+  $("accepter").checked = false;
+  $("choisir-csv").disabled = true;
+};
+
+// [UII-24]
+const cacherTrousseau = () => {
+  $("trousseau").hidden = true;
+  $("trousseau").replaceChildren();
+  $("remplir").classList.remove("actif");
+};
+const montrerTrousseau = async () => {
+  const vue = await demander("coffre_ici");
+  if (!vue) return;
+  const boite = $("trousseau");
+  const titre = document.createElement("p");
+  boite.replaceChildren(titre);
+  if (!vue.ouvert) {
+    titre.textContent = "Le coffre est verrouillé.";
+    const form = document.createElement("form");
+    const mot = document.createElement("input");
+    mot.type = "password";
+    mot.className = "champ";
+    mot.placeholder = "Mot de passe principal";
+    mot.autocomplete = "off";
+    const zone = document.createElement("div");
+    zone.className = "choix";
+    const b = bouton("", "", null);
+    b.type = "submit";
+    b.textContent = "Déverrouiller";
+    zone.append(b);
+    form.append(mot, zone);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      titre.textContent = "Un instant…";
+      try {
+        await invoke("coffre_ouvrir", { mot: mot.value });
+        await chargerCoffre();
+        montrerTrousseau();
+      } catch (erreur) {
+        titre.textContent = String(erreur);
+      }
+      mot.value = "";
+    };
+    boite.append(form);
+    boite.hidden = false;
+    mot.focus();
+  } else {
+    const n = vue.comptes.length;
+    titre.textContent = n ? `Remplir sur ${vue.site} avec :` : `Aucun compte dans le coffre pour ${vue.site}.`;
+    const zone = document.createElement("div");
+    zone.className = "choix";
+    for (const c of vue.comptes) {
+      const b = bouton("", "", async () => {
+        const fait = await demander("coffre_remplir", { id: c.id });
+        if (!fait) return;
+        cacherTrousseau();
+        if (fait === "compte") dire("Identifiant rempli. Passez à l'étape suivante, puis recommencez.");
+        if (fait === "aucun" || fait === "ailleurs") dire("Aucun champ de connexion trouvé sur cette page.");
+      });
+      b.textContent = c.compte || "Sans identifiant";
+      zone.append(b);
+    }
+    boite.append(zone);
+    boite.hidden = false;
+  }
+  $("remplir").classList.add("actif");
+};
+$("remplir").onclick = () => {
+  if (!$("trousseau").hidden) return cacherTrousseau();
+  if (!regles.colonne_visible) changer({ colonne_visible: true });
+  montrerTrousseau();
+};
 
 // [UII-20]
 const chargerSources = async () => {
@@ -387,6 +588,7 @@ const chargerSources = async () => {
           const bilan = await invoke("importer", options);
           detail.textContent = `${profil} · ${compte(bilan.favoris, "favori ajouté", "favoris ajoutés")}, ${compte(bilan.visites, "page d'historique lue", "pages d'historique lues")}`;
           chargerFavoris();
+  chargerCoffre();
         } catch (e) {
           detail.textContent = `${profil} · ${e}`;
         }
@@ -591,6 +793,7 @@ const demarrer = async () => {
   await listen("colonne", () => $("colonne").click());
   await listen("favori", () => $("marquer").click());
   await listen("categorie", (e) => ouvrirCategorie(e.payload));
+  await listen("coffre", () => chargerCoffre());
   await listen("maj", (e) => ($("installer").querySelector("span").textContent = `Téléchargement ${e.payload} %`));
   regles = await invoke("reglages");
   peindre();

@@ -103,7 +103,10 @@ pub fn ecrire(fichier: &Path, contenu: &[u8]) -> Resultat<()> {
         std::fs::create_dir_all(dossier)?;
     }
     let brouillon = fichier.with_extension("json.nouveau");
-    std::fs::write(&brouillon, contenu)?;
+    let mut sortie = std::fs::File::create(&brouillon)?;
+    std::io::Write::write_all(&mut sortie, contenu)?;
+    sortie.sync_all()?;
+    drop(sortie);
     std::fs::rename(brouillon, fichier)?;
     Ok(())
 }

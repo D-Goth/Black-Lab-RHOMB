@@ -433,6 +433,81 @@ arreter(app.pid)
 verifier(len(json.loads(SESSION.read_text(encoding="utf-8"))["onglets"]) == 3, "les onglets sont gardés même après un arrêt brutal")
 SESSION.unlink()
 
+noter("### Coffre")
+PRINCIPAL = "essai de phrase principale"
+app = subprocess.Popen([str(EXE), f"{LOCAL}/connexion.html"], env=environnement)
+attendre(lambda: any("connexion.html" in u for u in adresses()), "page de connexion")
+time.sleep(3)
+
+
+def choix_ouvert(cadre):
+    return cadre.locator("#trousseau .choix button", has_text="moi@essai.fr").count() == 1
+
+
+def presse_papiers():
+    return subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard"], capture_output=True, text=True, timeout=30).stdout.strip()
+
+
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    vues = [p for c in navigateur.contexts for p in c.pages]
+    cadre = next(p for p in vues if "tauri.localhost" in p.url)
+    page = next(p for p in vues if "connexion.html" in p.url)
+    cadre.click("#vers-reglages")
+    cadre.click("[data-categorie=saisie]")
+    cadre.fill("#mot-1", PRINCIPAL)
+    cadre.fill("#mot-2", PRINCIPAL)
+    cadre.click("#creer-coffre [type=submit]")
+    verifier(bool(attendre(lambda: cadre.locator("#dedans").is_visible(), "coffre créé", 20)), "le coffre se crée")
+    verifier(cadre.locator("#choisir-csv").is_disabled(), "pas d'import sans accepter la responsabilité")
+    cadre.click("#accepter")
+    export = pathlib.Path(tempfile.mkdtemp()) / "mots.csv"
+    export.write_text(f'name,url,username,password,note\nEssai,{LOCAL}/connexion.html,moi@essai.fr,"s3cret,""é",\nAutre,https://autre.fr/,x,y,\n', encoding="utf-8")
+    cadre.set_input_files("#fichier-csv", str(export))
+    attendre(lambda: "ajouté" in cadre.locator("#bilan-csv").inner_text(), "import du CSV", 15)
+    noter("  " + cadre.locator("#bilan-csv").inner_text())
+    capture("21-coffre")
+    brut = fichier.with_name("coffre.json").read_text(encoding="utf-8")
+    verifier(not any(t in brut for t in ("s3cret", "essai.fr", "autre.fr")), "rien n'est lisible dans le fichier du coffre")
+    cadre.locator(".compte", has_text="moi@essai.fr").locator("[title^=Copier]").click()
+    time.sleep(1.5)
+    verifier(presse_papiers() == 's3cret,"é', "copie du mot de passe")
+    cadre.click("#onglets .onglet:nth-child(1) .va")
+    time.sleep(1)
+    cadre.click("#remplir")
+    choix = cadre.locator("#trousseau .choix button")
+    attendre(lambda: choix.count() == 1, "un seul compte proposé", 10)
+    verifier(choix.count() == 1, "seul le compte de ce site est proposé")
+    capture("22-remplir")
+    verifier(page.evaluate("document.querySelector('#mot').value") == "", "rien n'est rempli avant le clic")
+    choix.click()
+    time.sleep(1.5)
+    champs = page.evaluate("()=>Object.fromEntries([...document.querySelectorAll('input')].map(e=>[e.id,e.value]))")
+    verifier(champs == {"recherche": "", "neuf": "", "cache": "", "qui": "moi@essai.fr", "mot": 's3cret,"é'}, "la page est remplie, et seulement les bons champs")
+    time.sleep(28)
+    verifier(presse_papiers() == "", "le presse-papiers est vidé après 30 secondes")
+u32.PostMessageW(next(f[0] for f in fenetres() if f[4] == app.pid and f[2] > 300), 0x10, 0, 0)
+app.wait(20)
+app = subprocess.Popen([str(EXE), f"{LOCAL}/connexion.html"], env=environnement)
+attendre(lambda: any("connexion.html" in u for u in adresses()), "relance")
+time.sleep(3)
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    cadre = next(p for c in navigateur.contexts for p in c.pages if "tauri.localhost" in p.url)
+    cadre.click("#onglets .onglet:last-child .va")
+    cadre.click("#remplir")
+    verrou = cadre.locator("#trousseau input")
+    attendre(lambda: verrou.count() == 1, "coffre verrouillé", 10)
+    verrou.fill("mauvaise phrase")
+    verrou.press("Enter")
+    attendre(lambda: "incorrect" in cadre.locator("#trousseau p").inner_text(), "refus", 10)
+    verifier("incorrect" in cadre.locator("#trousseau p").inner_text(), "verrouillé au démarrage, un mauvais mot de passe est refusé")
+    verrou.fill(PRINCIPAL)
+    verrou.press("Enter")
+    verifier(bool(attendre(lambda: choix_ouvert(cadre), "déverrouillage", 15)), "le bon mot de passe l'ouvre")
+arreter(app.pid)
+SESSION.unlink(missing_ok=True)
+
 noter("### Proxy et redémarrage")
 relais = http.server.ThreadingHTTPServer(("127.0.0.1", 8932), Relais)
 threading.Thread(target=relais.serve_forever, daemon=True).start()
