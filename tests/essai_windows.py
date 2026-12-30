@@ -316,6 +316,7 @@ with sync_playwright() as pw:
     cadre.click("[data-panneau=saisie] input[data-regle=mots_de_passe]")
     time.sleep(1)
     capture("14-saisie")
+    un.evaluate("()=>{document.cookie='essai=1;max-age=9999'}")
     for panneau, quoi in (("saisie", "saisies"), ("confidentialite", "sites"), ("historique", "historique")):
         cadre.click(f"[data-categorie={panneau}]")
         cadre.evaluate("()=>{document.querySelector('#message').textContent=''}")
@@ -324,6 +325,7 @@ with sync_playwright() as pw:
         bouton.click()
         attendre(lambda: cadre.locator("#message").text_content(), "réponse à l'effacement", 15)
         verifier("effacé" in cadre.locator("#message").text_content(), f"effacer : {quoi} ({cadre.locator('#message').text_content()})")
+    verifier("essai" not in un.evaluate("document.cookie"), "les cookies des pages sont vraiment effacés")
     verifier(cadre.locator(".visite").count() == 0, "l'historique est vide")
 u32.PostMessageW(principale, 0x10, 0, 0)
 try:
@@ -467,6 +469,8 @@ with sync_playwright() as pw:
     attendre(lambda: "ajouté" in cadre.locator("#bilan-csv").inner_text(), "import du CSV", 15)
     noter("  " + cadre.locator("#bilan-csv").inner_text())
     capture("21-coffre")
+    bulles = [f for f in fenetres() if f[4] in {p.pid for p in famille(app.pid)} and 250 < f[2] < 450 and 180 < f[3] < 420]
+    verifier(not bulles, f"le moteur ne propose pas d'enregistrer le mot de passe principal {bulles or ''}")
     brut = fichier.with_name("coffre.json").read_text(encoding="utf-8")
     verifier(not any(t in brut for t in ("s3cret", "essai.fr", "autre.fr")), "rien n'est lisible dans le fichier du coffre")
     cadre.locator(".compte", has_text="moi@essai.fr").locator("[title^=Copier]").click()
@@ -505,6 +509,16 @@ with sync_playwright() as pw:
     verrou.fill(PRINCIPAL)
     verrou.press("Enter")
     verifier(bool(attendre(lambda: choix_ouvert(cadre), "déverrouillage", 15)), "le bon mot de passe l'ouvre")
+    while cadre.locator(".onglet").count():
+        cadre.evaluate("()=>document.querySelector('.onglet .clore').click()")
+        time.sleep(0.8)
+    cadre.click("#vers-reglages")
+    cadre.click("[data-categorie=confidentialite]")
+    bouton = cadre.locator("[data-effacer=sites]")
+    bouton.click()
+    bouton.click()
+    attendre(lambda: cadre.locator("#message").text_content(), "réponse sans onglet", 15)
+    verifier("C'est effacé" in cadre.locator("#message").text_content(), "effacer marche aussi sans aucun onglet")
 arreter(app.pid)
 SESSION.unlink(missing_ok=True)
 

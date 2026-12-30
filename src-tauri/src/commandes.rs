@@ -288,8 +288,8 @@ pub fn oublier(webview: Webview, url: Option<String>) -> Resultat<()> {
 pub fn effacer(webview: Webview, quoi: String) -> Resultat<()> {
     let app = garde(&webview)?;
     match quoi.as_str() {
-        "sites" => protection::effacer(&webview, false),
-        "saisies" => protection::effacer(&webview, true),
+        "sites" => pages::dans_le_profil(&app, |vue| protection::effacer(vue, false)),
+        "saisies" => pages::dans_le_profil(&app, |vue| protection::effacer(vue, true)),
         "historique" => app.state::<Etat>().donnees.oublier(None),
         "coffre" => app.state::<Etat>().coffre.effacer(),
         _ => Err(Erreur::Reglage("rien à effacer")),

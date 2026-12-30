@@ -326,6 +326,27 @@ pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
 }
 
 // [PAG-12]
+// [PAG-12]
+pub fn dans_le_profil(
+    app: &AppHandle,
+    action: impl FnOnce(&Webview) -> Resultat<()>,
+) -> Resultat<()> {
+    let ouverte = app.webviews().into_values().find(|v| v.label() != CADRE);
+    if let Some(vue) = ouverte {
+        return action(&vue);
+    }
+    let vide = Url::parse("about:blank").map_err(|_| Erreur::Onglet)?;
+    let passagere = app.get_window(FENETRE).ok_or(Erreur::Onglet)?.add_child(
+        WebviewBuilder::new("passagere", WebviewUrl::External(vide))
+            .additional_browser_args(&app.state::<Etat>().moteur),
+        tauri::LogicalPosition::new(-20.0, -20.0),
+        tauri::LogicalSize::new(1.0, 1.0),
+    )?;
+    let resultat = action(&passagere);
+    passagere.close()?;
+    resultat
+}
+
 pub fn quitter(app: &AppHandle, vers: Option<u32>) {
     let actif = {
         let etat = app.state::<Etat>();

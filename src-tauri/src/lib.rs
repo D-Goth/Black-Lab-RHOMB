@@ -80,6 +80,7 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
     let cadre = WebviewBuilder::new(CADRE, WebviewUrl::App("index.html".into()))
         .additional_browser_args(&options)
+        .incognito(true)
         .disable_drag_drop_handler()
         .auto_resize()
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
