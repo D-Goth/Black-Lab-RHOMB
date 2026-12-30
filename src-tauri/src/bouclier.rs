@@ -385,6 +385,7 @@ pub fn demarrer(app: &AppHandle) {
 
 // [BOU-10]
 fn client(proxy: Option<String>) -> Resultat<reqwest::Client> {
+    #[allow(deprecated)]
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
@@ -512,6 +513,12 @@ mod tests {
                 }
             );
         }
+        let p = Url::parse("http://essai.localhost:8931/pubs.html").unwrap();
+        let noms = HashSet::from(["ad_banner".to_owned()]);
+        assert_eq!(
+            b.masques_generiques(&p, &noms, &HashSet::new()),
+            [".ad_banner"]
+        );
         let y = Url::parse("https://www.youtube.com/watch?v=x").unwrap();
         println!(
             "masques youtube {} article {}",
