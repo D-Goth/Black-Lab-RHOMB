@@ -13,6 +13,7 @@
     "allow-video", "allow-fenetre", "allow-fond", "allow-place", "allow-reglages", "allow-regler",
     "allow-chercher", "allow-mettre-a-jour",
     "allow-redemarrer", "allow-favoris", "allow-favori", "allow-dossier", "allow-retirer", "allow-ranger", "allow-deployer", "allow-visites", "allow-oublier", "allow-effacer", "allow-sources", "allow-importer",
-    "allow-coffre", "allow-coffre-creer", "allow-coffre-ouvrir", "allow-coffre-fermer", "allow-coffre-ajouter", "allow-coffre-retirer", "allow-coffre-reveler", "allow-coffre-copier", "allow-coffre-importer", "allow-coffre-ici", "allow-coffre-remplir"
+    "allow-coffre", "allow-coffre-creer", "allow-coffre-ouvrir", "allow-coffre-fermer", "allow-coffre-ajouter", "allow-coffre-retirer", "allow-coffre-reveler", "allow-coffre-copier", "allow-coffre-importer", "allow-coffre-ici", "allow-coffre-remplir", "allow-coffre-changer",
+    "allow-proposition", "allow-proposition-garder", "allow-proposition-oublier", "allow-bilan"
   ]
 }

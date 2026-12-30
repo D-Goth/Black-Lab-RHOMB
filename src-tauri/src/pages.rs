@@ -1,14 +1,18 @@
 use crate::adresse;
+use crate::bouclier::Bouclier;
 use crate::clavier::{self, Action};
 use crate::coffre::Coffre;
 use crate::donnees::Donnees;
 use crate::erreurs::{Erreur, Resultat};
 use crate::onglets::{Onglet, Onglets};
+use crate::pont;
+use crate::proposition::Proposition;
 use crate::protection;
 use crate::reglages::Reglages;
 use crate::session::{self, Session};
 use crate::video::{self, Mode};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -21,6 +25,7 @@ use url::Url;
 
 pub const FENETRE: &str = "principale";
 pub const CADRE: &str = "cadre";
+const VIDE: &str = "about:blank";
 
 // [PAG-01]
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -66,6 +71,16 @@ pub struct Etat {
     chemin_session: PathBuf,
     pub coffre: Coffre,
     gardien: Mutex<Sender<Session>>,
+    pub bouclier: Bouclier,
+    proposition: Mutex<Option<Proposition>>,
+    compteurs: Mutex<HashMap<u32, Compteur>>,
+}
+
+// [PAG-17]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+pub struct Compteur {
+    pub bloques: u32,
+    pub cookies: Option<String>,
 }
 
 impl Etat {
@@ -87,6 +102,9 @@ impl Etat {
         Ok(Self {
             interieur: Mutex::new(interieur),
             moteur: protection::options(&depart),
+            bouclier: Bouclier::nouveau(fichier.with_file_name("listes")),
+            proposition: Mutex::new(None),
+            compteurs: Mutex::default(),
             coffre: Coffre::nouveau(fichier.with_file_name("coffre.json")),
             donnees: Donnees::ouvrir(&fichier.with_file_name("donnees.sqlite"))?,
             depart,
@@ -94,6 +112,29 @@ impl Etat {
             gardien: Mutex::new(session::gardien(session.clone())),
             chemin_session: session,
         })
+    }
+
+    pub fn proposition(&self) -> MutexGuard<'_, Option<Proposition>> {
+        self.proposition
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn compter(&self, id: u32, change: impl FnOnce(&mut Compteur)) {
+        let mut tous = self
+            .compteurs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        change(tous.entry(id).or_default());
+    }
+
+    pub fn compteur(&self, id: u32) -> Compteur {
+        self.compteurs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn session(&self) -> Session {
@@ -165,12 +206,16 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
         (i.zone, i.reglages.clone())
     };
     let (pour_titre, pour_page, pour_lien) = (app.clone(), app.clone(), app.clone());
-    let vue = WebviewBuilder::new(etiquette(id), WebviewUrl::External(url))
+    let vide = Url::parse(VIDE).map_err(|_| Erreur::Onglet)?;
+    let vue = WebviewBuilder::new(etiquette(id), WebviewUrl::External(vide))
         .additional_browser_args(&etat.moteur)
         .zoom_hotkeys_enabled(true)
         .disable_drag_drop_handler()
         .on_navigation(adresse::permise)
         .on_document_title_changed(move |_, titre| {
+            if titre == VIDE {
+                return;
+            }
             let titre: String = titre.chars().take(200).collect();
             let url = modifier(&pour_titre, id, |o| o.titre = titre.clone());
             if let Some(url) = url {
@@ -180,6 +225,9 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
         .on_page_load(move |_, charge| {
             let fini = charge.event() == PageLoadEvent::Finished;
             let url = charge.url().to_string();
+            if url == VIDE {
+                return;
+            }
             let mut titre = String::new();
             modifier(&pour_page, id, |o| {
                 o.charge = !fini;
@@ -203,6 +251,8 @@ fn creer(app: &AppHandle, id: u32, url: Url) -> Resultat<()> {
     let vue = fenetre.add_child(vue, zone.position(), zone.taille())?;
     ecouter_clavier(app, &vue)?;
     protection::regler(&vue, &reglages)?;
+    pont::installer(app, id, &vue)?;
+    vue.navigate(url)?;
     Ok(())
 }
 
@@ -335,7 +385,7 @@ pub fn dans_le_profil(
     if let Some(vue) = ouverte {
         return action(&vue);
     }
-    let vide = Url::parse("about:blank").map_err(|_| Erreur::Onglet)?;
+    let vide = Url::parse(VIDE).map_err(|_| Erreur::Onglet)?;
     let passagere = app.get_window(FENETRE).ok_or(Erreur::Onglet)?.add_child(
         WebviewBuilder::new("passagere", WebviewUrl::External(vide))
             .additional_browser_args(&app.state::<Etat>().moteur),

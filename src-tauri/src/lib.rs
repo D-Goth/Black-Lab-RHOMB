@@ -1,7 +1,9 @@
 mod adresse;
+mod bouclier;
 mod clavier;
 mod coffre;
 mod commandes;
+mod consentement;
 mod donnees;
 mod erreurs;
 mod fond;
@@ -9,7 +11,9 @@ mod maj;
 mod moteur;
 mod onglets;
 mod pages;
+mod pont;
 mod presse;
+mod proposition;
 mod protection;
 mod reglages;
 mod reprise;
@@ -103,6 +107,7 @@ fn installer(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         if let Err(e) = moteur::noter(&interface, &trace, &options) {
             eprintln!("R.H.O.M.B. : {e}");
         }
+        bouclier::demarrer(&poignee);
         ouvrir_demandees(poignee);
     });
     Ok(())
@@ -188,6 +193,11 @@ pub fn lancer() -> tauri::Result<()> {
             commandes::coffre_importer,
             commandes::coffre_ici,
             commandes::coffre_remplir,
+            commandes::coffre_changer,
+            commandes::proposition,
+            commandes::proposition_garder,
+            commandes::proposition_oublier,
+            commandes::bilan,
         ])
         .run(tauri::generate_context!())
 }

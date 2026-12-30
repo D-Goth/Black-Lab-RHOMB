@@ -67,6 +67,118 @@ Ouvre les adresses passées au lancement, vingt au plus.
 fn ouvrir_demandees(app: AppHandle) {
 ```
 
+## BOU
+
+### BOU-01
+
+Listes de blocage, leur adresse sur GitHub et leur durée de vie en heures. Seules celles d'uBlock Origin ont le droit d'utiliser les scripts « trusted ».
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+struct Liste {
+```
+
+### BOU-02
+
+Avis sur une requête : elle passe, elle est bloquée, ou un leurre la remplace pour que la page continue de marcher.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub enum Verdict {
+```
+
+### BOU-03
+
+Lit les listes gardées sur l'ordinateur et prépare le moteur de blocage.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub fn charger(&self) -> bool {
+```
+
+### BOU-04
+
+Télécharge les listes trop vieilles, en HTTPS et par le proxy s'il y en a un. Une réponse qui n'est pas une liste est ignorée.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub async fn actualiser(&self, client: &reqwest::Client) -> Resultat<usize> {
+```
+
+### BOU-05
+
+Juge une requête d'après son adresse, la page qui la demande et son genre.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub fn juger(&self, adresse: &str, page: &str, genre: &str, methode: &str) -> Verdict {
+```
+
+### BOU-06
+
+Prépare les scripts propres à un site, par exemple pour les annonces vidéo. Ils ne s'exécutent que sur l'hôte prévu.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub fn script(&self, page: &Url) -> Option<String> {
+```
+
+### BOU-07
+
+Éléments à masquer : ceux du site, puis ceux qui correspondent aux classes et aux identifiants vus dans la page.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub fn masques(&self, page: &Url) -> Vec<String> {
+```
+
+### BOU-08
+
+Lit les conditions `!#if` des listes d'uBlock Origin et ne garde que les règles valables ici.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+fn condition(texte: &str) -> bool {
+```
+
+### BOU-09
+
+Leurres et scripts d'uBlock Origin, convertis pour le moteur de Brave.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+struct Brute {
+```
+
+### BOU-10
+
+Client de téléchargement, limité à HTTPS.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+fn client(proxy: Option<String>) -> Resultat<reqwest::Client> {
+```
+
+### BOU-11
+
+Charge les listes au démarrage, puis vérifie leur âge toutes les heures.
+
+`src-tauri/src/bouclier.rs`
+
+```rust
+pub fn demarrer(app: &AppHandle) {
+```
+
 ## CLA
 
 ### CLA-01
@@ -321,6 +433,26 @@ Comptes de la page active et remplissage. L'adresse est lue dans le moteur, pas 
 pub fn coffre_ici(webview: Webview) -> Resultat<Vue> {
 ```
 
+### CMD-24
+
+Proposition d'enregistrement en cours, acceptation et oubli.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub fn proposition(webview: Webview) -> Resultat<Option<Offre>> {
+```
+
+### CMD-25
+
+Bilan de la protection pour la page active.
+
+`src-tauri/src/commandes.rs`
+
+```rust
+pub struct Etude {
+```
+
 ## COF
 
 ### COF-01
@@ -441,6 +573,58 @@ Prépare le remplissage. Le script vérifie l'origine dans la page elle-même : 
 
 ```rust
 pub fn script(origine: &str, compte: &str, mot: &str) -> Resultat<Zeroizing<String>> {
+```
+
+### COF-13
+
+Dit si un compte est déjà connu, et avec quel mot de passe, sans le révéler.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn compare(&self, site: &str, compte: &str, mot: &str) -> Option<bool> {
+```
+
+### COF-14
+
+Change le mot de passe principal : nouvelle clé et nouveau sel, avec retour en arrière si l'écriture échoue.
+
+`src-tauri/src/coffre.rs`
+
+```rust
+pub fn changer(&self, ancien: &str, nouveau: &str) -> Resultat<()> {
+```
+
+## CON
+
+### CON-01
+
+Règles d'Autoconsent, le projet de DuckDuckGo, avec leur index.
+
+`src-tauri/src/consentement.rs`
+
+```rust
+struct Index {
+```
+
+### CON-02
+
+Choisit les règles communes et celles du site affiché.
+
+`src-tauri/src/consentement.rs`
+
+```rust
+fn choisir(url: &str, haut: bool) -> Option<Value> {
+```
+
+### CON-03
+
+Script qui refuse les cookies. Il vit dans le monde isolé et ne demande à la page que des lectures prévues par Autoconsent.
+
+`src-tauri/src/consentement.rs`
+
+```rust
+pub fn script(url: &str, haut: bool) -> Option<String> {
 ```
 
 ## DON
@@ -897,6 +1081,88 @@ Exécute une action dans le profil des pages. L'interface vit dans un profil pri
 pub fn dans_le_profil(
 ```
 
+### PAG-17
+
+Compte des éléments bloqués et refus des cookies, remis à zéro à chaque page.
+
+`src-tauri/src/pages.rs`
+
+```rust
+pub struct Compteur {
+```
+
+## PON
+
+### PON-01
+
+Messages venus du script isolé d'une page. Tout le reste est refusé.
+
+`src-tauri/src/pont.rs`
+
+```rust
+enum Genre {
+```
+
+### PON-02
+
+Réponses possibles : jouer un script dans le monde isolé, ou lire une valeur dans la page.
+
+`src-tauri/src/pont.rs`
+
+```rust
+enum Suite {
+```
+
+### PON-03
+
+Traite un message selon les réglages et les sites exemptés.
+
+`src-tauri/src/pont.rs`
+
+```rust
+fn traiter(app: &AppHandle, onglet: u32, texte: &str) -> Vec<Suite> {
+```
+
+### PON-04
+
+Branchement sur WebView2. Les blocs `unsafe` se limitent aux appels COM. Le monde isolé `rhomb` partage la page mais pas son JavaScript : un site ne voit ni la liaison, ni les scripts.
+
+`src-tauri/src/pont.rs`
+
+```rust
+mod moteur {
+```
+
+### PON-05
+
+Filtre chaque requête d'un onglet protégé. L'adresse de la page elle-même n'est jamais bloquée.
+
+`src-tauri/src/pont.rs`
+
+```rust
+fn filtrer(
+```
+
+### PON-06
+
+Exécute une réponse dans le bon contexte.
+
+`src-tauri/src/pont.rs`
+
+```rust
+fn poursuivre(moteur: &ICoreWebView2, contexte: &Value, suite: Suite) -> Result<()> {
+```
+
+### PON-07
+
+Installe les scripts d'un site juste avant son chargement et retire ceux du précédent.
+
+`src-tauri/src/pont.rs`
+
+```rust
+fn changer_script(
+```
+
 ## PRE
 
 ### PRE-01
@@ -971,6 +1237,38 @@ Exécute une action sur le fil du moteur et attend sa réponse, avec une durée 
 pub type Fin = Box<dyn Fn(windows_core::Result<()>)>;
 ```
 
+## PRP
+
+### PRP-01
+
+Connexion vue dans une page. Son mot de passe reste côté Rust et s'efface après trois minutes.
+
+`src-tauri/src/proposition.rs`
+
+```rust
+pub struct Proposition {
+```
+
+### PRP-02
+
+Retient une connexion, puis la propose seulement si la page suivante ne redemande pas de mot de passe.
+
+`src-tauri/src/proposition.rs`
+
+```rust
+pub fn recevoir(app: &AppHandle, onglet: u32, page: &Url, compte: String, mot: String) {
+```
+
+### PRP-03
+
+Offre montrée à l'interface, sans le mot de passe. Un compte déjà identique dans le coffre n'est pas proposé.
+
+`src-tauri/src/proposition.rs`
+
+```rust
+pub fn offre(etat: &Etat) -> Option<Offre> {
+```
+
 ## REG
 
 ### REG-01
@@ -1021,6 +1319,16 @@ pub fn enregistrer(&self, fichier: &Path) -> Resultat<()> {
 
 ```rust
 pub fn ecrire(fichier: &Path, contenu: &[u8]) -> Resultat<()> {
+```
+
+### REG-06
+
+Dit si un site est exempté de protection, avec ou sans `www.`.
+
+`src-tauri/src/reglages.rs`
+
+```rust
+pub fn exempte(&self, page: &Url) -> bool {
 ```
 
 ## REP
@@ -1449,6 +1757,26 @@ Panneau de la clé : déverrouille le coffre et propose les comptes de la page, 
 
 ```js
 const cacherTrousseau = () => {
+```
+
+### UII-25
+
+Panneau qui propose d'enregistrer une connexion, ou de mettre à jour un mot de passe.
+
+`web/app.js`
+
+```js
+let offre = null;
+```
+
+### UII-26
+
+Bouclier : bilan de la page et coupure par site.
+
+`web/app.js`
+
+```js
+const nu = (h) => h.replace(/^www\./, "");
 ```
 
 ## VID

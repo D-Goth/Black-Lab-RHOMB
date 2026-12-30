@@ -14,8 +14,10 @@
 - Favoris en dossiers au-dessus des onglets, historique avec recherche.
 - Dossier ouvert en un clic : ses liens s'ajoutent aux onglets ou les remplacent. Seul le premier se charge, les autres attendent en veille.
 - Import des favoris et de l'historique de Chrome, Edge, Brave, Vivaldi, Chromium, Opera, Opera GX, Firefox, Zen, LibreWolf et Waterfox.
-- Coffre de mots de passe chiffré, avec import CSV de Chrome, Edge, Firefox, Zen, Bitwarden ou KeePassXC, et remplissage au clic.
+- Coffre de mots de passe chiffré, avec import CSV de Chrome, Edge, Firefox, Zen, Bitwarden ou KeePassXC, remplissage au clic et proposition d'enregistrer vos nouvelles connexions.
 - Mots de passe et formulaires remplis par le moteur, si vous l'activez pour les mots de passe.
+- Publicités et traqueurs bloqués avec les listes d'uBlock Origin, EasyList, EasyPrivacy et Liste FR. Le bouclier montre le bilan et se coupe site par site.
+- Bandeaux de cookies refusés à votre place.
 - Proxy SOCKS5 ou HTTP pour les pages.
 - Page de nouvel onglet avec recherche et raccourcis en losanges.
 - Vidéo détachée dans une petite fenêtre, par un bouton ou en changeant d'onglet.
@@ -26,13 +28,15 @@
 
 ## Ce qui manque encore
 
-Blocage des publicités et des traqueurs, refus automatique des cookies, extensions, enregistrement automatique des mots de passe dans le coffre.
+Extensions, gestion des téléchargements et des permissions.
 
 ## Vie privée
 
 **Microsoft Defender SmartScreen** est actif au premier lancement : il avertit des sites et des téléchargements dangereux, et envoie pour cela des informations à Microsoft ([déclaration de confidentialité](https://aka.ms/privacy)). L'interrupteur se trouve en bas de la colonne des onglets.
 
 **GitHub** est interrogé au démarrage pour savoir si une nouvelle version existe. Cette recherche se coupe dans les réglages, et rien ne s'installe sans votre accord.
+
+**Les listes de blocage** viennent aussi de GitHub, plusieurs fois par jour. Aucune adresse visitée n'est envoyée : tout le tri se fait sur votre ordinateur. Comme dans uBlock Origin, ces listes peuvent ajouter des scripts à certains sites, par exemple contre les annonces vidéo.
 
 Vos onglets ouverts sont gardés sur votre ordinateur, dans `session.json`. L'option se coupe aussi dans les réglages.
 
@@ -60,4 +64,4 @@ Chaque code `[MOD-NN]` des sources est expliqué dans [docs/REFERENCES.md](docs/
 
 ## Licence
 
-[GPL-3.0](LICENSE). Police DM Sans sous licence [OFL](web/polices/LICENCE-DM-Sans.txt).
+[GPL-3.0](LICENSE). Blocage : moteur [adblock-rust](https://github.com/brave/adblock-rust) (MPL-2.0), scripts d'[uBlock Origin](https://github.com/gorhill/uBlock) (GPL-3.0) repris de [Ghostery](https://github.com/ghostery/adblocker) (MPL-2.0). Cookies : [Autoconsent](https://github.com/duckduckgo/autoconsent) 19.6.0 (MPL-2.0). Police DM Sans sous licence [OFL](web/polices/LICENCE-DM-Sans.txt).

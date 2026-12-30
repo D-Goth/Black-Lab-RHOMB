@@ -15,7 +15,8 @@ const MEMOIRE: u32 = 64 * 1024;
 const PASSES: u32 = 3;
 const REPOS: Duration = Duration::from_secs(15 * 60);
 const TAILLE_CSV: usize = 20 * 1024 * 1024;
-pub const LONGUEUR: usize = 12;
+const LONGUEUR: usize = 12;
+const TROP_COURT: &str = "le mot de passe principal doit avoir au moins 12 caractères";
 
 // [COF-01]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -156,9 +157,7 @@ impl Coffre {
             return Err(Erreur::Reglage("un coffre existe déjà"));
         }
         if mot.chars().count() < LONGUEUR {
-            return Err(Erreur::Reglage(
-                "le mot de passe principal doit avoir au moins 12 caractères",
-            ));
+            return Err(Erreur::Reglage(TROP_COURT));
         }
         let sel = hasard()?;
         let mut ouvert = Ouvert {
@@ -318,6 +317,61 @@ impl Coffre {
             }
             Ok(())
         })
+    }
+
+    // [COF-13]
+    pub fn compare(&self, site: &str, compte: &str, mot: &str) -> Option<bool> {
+        let garde = self.garde();
+        let fiches = &garde.as_ref()?.fiches;
+        let meme = |f: &&Fiche| nu(&f.site) == nu(site);
+        if compte.trim().is_empty() && fiches.iter().filter(meme).any(|f| f.mot == mot) {
+            return Some(true);
+        }
+        let f = fiches
+            .iter()
+            .filter(meme)
+            .find(|f| f.compte == compte.trim())?;
+        Some(f.mot == mot)
+    }
+
+    // [COF-14]
+    pub fn changer(&self, ancien: &str, nouveau: &str) -> Resultat<()> {
+        if nouveau.chars().count() < LONGUEUR {
+            return Err(Erreur::Reglage(TROP_COURT));
+        }
+        let f = self.lire()?;
+        let ancienne = deriver(ancien, &octets(&f.sel)?, f.memoire, f.passes)?;
+        let sel = hasard()?;
+        let cle = deriver(nouveau, &sel, MEMOIRE, PASSES)?;
+        let mut garde = self.garde();
+        let ouvert = garde.as_mut().ok_or(Erreur::Ferme)?;
+        if *ancienne != *ouvert.cle {
+            return Err(Erreur::Coffre);
+        }
+        if f.nonce != ouvert.nonce {
+            return Err(Erreur::Perime);
+        }
+        let avant = (
+            std::mem::replace(&mut ouvert.cle, cle),
+            ouvert.sel,
+            ouvert.memoire,
+            ouvert.passes,
+        );
+        (ouvert.sel, ouvert.memoire, ouvert.passes) = (sel, MEMOIRE, PASSES);
+        let ecrit = ouvert.sceller(&ouvert.fiches).and_then(|f| {
+            ecrire(&self.fichier, &serde_json::to_vec(&f)?)?;
+            Ok(f.nonce)
+        });
+        match ecrit {
+            Ok(nonce) => {
+                ouvert.nonce = nonce;
+                Ok(())
+            }
+            Err(e) => {
+                (ouvert.cle, ouvert.sel, ouvert.memoire, ouvert.passes) = avant;
+                Err(e)
+            }
+        }
     }
 
     pub fn retirer(&self, id: u64) -> Resultat<()> {
@@ -492,6 +546,27 @@ mod tests {
         assert!(c.creer(MOT).is_err());
         c.retirer(1).unwrap();
         assert!(c.comptes(None).is_empty());
+    }
+
+    #[test]
+    fn changement_du_mot_principal() {
+        let d = tempfile::tempdir().unwrap();
+        let c = neuf(&d);
+        c.creer(MOT).unwrap();
+        c.ajouter("a.fr", "moi", "x").unwrap();
+        assert_eq!(c.compare("https://www.a.fr", "moi", "x"), Some(true));
+        assert_eq!(c.compare("https://a.fr", "moi", "y"), Some(false));
+        assert_eq!(c.compare("https://a.fr", "", "x"), Some(true));
+        assert_eq!(c.compare("https://a.fr", "toi", "x"), None);
+        let nouveau = "une autre phrase longue";
+        assert!(matches!(c.changer("faux", nouveau), Err(Erreur::Coffre)));
+        assert!(c.changer(MOT, "court").is_err());
+        c.changer(MOT, nouveau).unwrap();
+        c.ajouter("b.fr", "moi", "z").unwrap();
+        c.fermer();
+        assert!(matches!(c.ouvrir(MOT), Err(Erreur::Coffre)));
+        c.ouvrir(nouveau).unwrap();
+        assert_eq!(c.comptes(None).len(), 2);
     }
 
     #[test]

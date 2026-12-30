@@ -31,7 +31,7 @@ SITES = ["https://black-lab.fr", "https://github.com/D-Goth", "https://v2.tauri.
 u32 = ctypes.windll.user32
 u32.SetProcessDPIAware()
 resume, echecs = [], []
-faulthandler.dump_traceback_later(900, exit=True)
+faulthandler.dump_traceback_later(1100, exit=True)
 
 
 def noter(texte):
@@ -522,6 +522,92 @@ with sync_playwright() as pw:
 arreter(app.pid)
 SESSION.unlink(missing_ok=True)
 
+noter("### Dialogues")
+app = subprocess.Popen([str(EXE), f"{LOCAL}/dialogue.html"], env=environnement)
+
+
+def titres():
+    with urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=3) as r:
+        return [c["title"] for c in json.load(r)]
+
+
+attendre(lambda: any("dialogue.html" in u for u in adresses()), "page avec dialogue")
+time.sleep(5)
+capture("23-dialogue")
+verifier(not any("Dialogue" in t for t in titres()), "la page attend une réponse")
+u32.SetForegroundWindow(next(f[0] for f in fenetres() if f[4] == app.pid and f[2] > 300))
+pyautogui.press("enter")
+verifier(bool(attendre(lambda: "Dialogue true" in titres(), "réponse au dialogue", 10)), "les dialogues des pages s'affichent et répondent")
+arreter(app.pid)
+SESSION.unlink(missing_ok=True)
+
+noter("### Enregistrement dans le coffre")
+app = subprocess.Popen([str(EXE), f"{LOCAL}/entree.html"], env=environnement)
+attendre(lambda: any("entree.html" in u for u in adresses()), "formulaire")
+time.sleep(3)
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    vues = [p for c in navigateur.contexts for p in c.pages]
+    cadre = next(p for p in vues if "tauri.localhost" in p.url)
+    page = next(p for p in vues if "entree.html" in p.url)
+    page.fill("#qui", "neuf@essai.fr")
+    page.fill("#mot", "nouveau-secret")
+    page.click("#aller")
+    offre = cadre.locator("#proposition")
+    verifier(bool(attendre(lambda: offre.is_visible(), "proposition", 15)), "après une connexion, le coffre propose de l'enregistrer")
+    verifier("nouveau-secret" not in cadre.content(), "l'interface ne reçoit pas le mot de passe")
+    capture("24-proposition")
+    offre.locator("input[type=password]").fill(PRINCIPAL)
+    offre.locator(".fort").click()
+    attendre(lambda: offre.is_hidden(), "enregistrement", 20)
+    cadre.click("#vers-reglages")
+    cadre.click("[data-categorie=saisie]")
+    verifier(bool(attendre(lambda: cadre.locator(".compte", has_text="neuf@essai.fr").count() == 1, "compte enregistré", 10)), "le compte est dans le coffre")
+    verifier(page.evaluate("[typeof rhombe, typeof masquer].join()") == "undefined,undefined", "la page ne voit pas le pont")
+    cadre.click("#onglets .onglet:nth-child(1) .va")
+    page.goto(f"{LOCAL}/entree.html")
+    page.fill("#qui", "neuf@essai.fr")
+    page.fill("#mot", "nouveau-secret")
+    page.click("#aller")
+    time.sleep(3)
+    verifier(offre.is_hidden(), "un compte déjà connu n'est pas proposé de nouveau")
+arreter(app.pid)
+SESSION.unlink(missing_ok=True)
+
+noter("### Publicités et cookies")
+LISTES = fichier.with_name("listes")
+verifier(bool(attendre(lambda: len(list(LISTES.glob("*.txt"))) == 8, "listes", 60)), "les huit listes sont téléchargées")
+app = subprocess.Popen([str(EXE), f"{LOCAL}/pubs.html"], env=environnement)
+attendre(lambda: any("pubs.html" in u for u in adresses()), "page avec pubs")
+time.sleep(8)
+VOIR = "()=>({...essais, pub_visible:document.querySelector('#pub').getClientRects().length>0, bandeau:!!document.querySelector('#onetrust-banner-sdk'), cookie:document.cookie})"
+with sync_playwright() as pw:
+    navigateur = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+    vues = [p for c in navigateur.contexts for p in c.pages]
+    cadre = next(p for p in vues if "tauri.localhost" in p.url)
+    page = next(p for p in vues if "pubs.html" in p.url)
+    vu = page.evaluate(VOIR)
+    noter(f"  {vu}")
+    verifier(vu["pub"] == "200 application/javascript", "le script de pub est remplacé par un leurre")
+    verifier(vu["image"] != "opaque", "l'image de pub est bloquée")
+    verifier(vu["saine"] == "opaque", "une adresse ordinaire passe")
+    verifier(not vu["pub_visible"], "l'emplacement publicitaire est masqué")
+    verifier(not vu["bandeau"] and "refuse" in vu["cookie"], "le bandeau de cookies est refusé")
+    cadre.click("#bouclier")
+    time.sleep(1)
+    noter("  " + cadre.locator("#etude").inner_text().replace("\n", " "))
+    capture("25-bouclier")
+    page.evaluate("document.cookie='choix=;max-age=0'")
+    cadre.click("#etude button")
+    time.sleep(6)
+    vu = page.evaluate(VOIR)
+    noter(f"  Coupé : {vu}")
+    verifier(vu["pub_visible"] and vu["bandeau"] and vu["pub"] == "opaque", "« Couper sur ce site » rend la page telle quelle")
+arreter(app.pid)
+regles = json.loads(fichier.read_text(encoding="utf-8"))
+fichier.write_text(json.dumps({**regles, "exemptes": []}), encoding="utf-8")
+SESSION.unlink(missing_ok=True)
+
 noter("### Proxy et redémarrage")
 relais = http.server.ThreadingHTTPServer(("127.0.0.1", 8932), Relais)
 threading.Thread(target=relais.serve_forever, daemon=True).start()
@@ -706,6 +792,8 @@ with sync_playwright() as pw:
     film.evaluate("()=>{document.querySelector('video')?.play().catch(()=>0)}")
     time.sleep(6)
     noter("  Lecture : " + str(film.evaluate("()=>{const v=document.querySelector('video');return v?`${v.currentTime.toFixed(1)} s, état ${v.readyState}`:'pas de lecteur'}")) + " · " + film.title()[:80])
+    noter("  Annonces dans la réponse de YouTube : " + str(film.evaluate("()=>{const r=window.ytInitialPlayerResponse||{};return ['adPlacements','adSlots','playerAds'].filter(k=>k in r).join()||'aucune'}")))
+    verifier(film.evaluate("()=>{const r=JSON.parse('{\"playerResponse\":{\"adPlacements\":[1]},\"adPlacements\":[1],\"adSlots\":[1],\"b\":1}');return !!window.ytInitialPlayerResponse && !('adPlacements' in window.ytInitialPlayerResponse)}"), "YouTube ne reçoit pas de publicités à placer")
     capture("7-youtube")
     cadre.click("#onglets .onglet:nth-child(1) .va")
     capture("8-youtube-liste")

@@ -67,12 +67,18 @@ h2{margin:0;font-size:13px;font-weight:600;opacity:.85}
 .compte .petit{width:36px;height:40px;flex:none;display:grid;place-items:center;border-radius:var(--r)}
 .compte .petit:hover{background:var(--doux)}
 .compte .petit .i{width:17px;height:17px}
-#trousseau{margin:0 0 8px;max-height:260px;overflow:auto;flex:none}
+#trousseau,#proposition,#etude{margin:0 0 8px;max-height:280px;overflow:auto;flex:none}
+#proposition .champ,#proposition .choix{margin-bottom:8px}
+#proposition strong,#etude strong{font-weight:600;overflow-wrap:anywhere}
+#proposition .fort{background:var(--accent);color:var(--sur)}
+#offres{margin-top:14px}
+#bouclier{margin:0 -8px 0 4px}
+#bouclier.coupe .i{opacity:.4}
 #trousseau .champ{margin-bottom:8px}
 #trousseau .choix{flex-direction:column}
 #trousseau .choix button{text-align:left;overflow:hidden;text-overflow:ellipsis}
 #perdre{margin-top:14px}
-#remplir.actif{background:var(--choisi)}
+#remplir.actif,#bouclier.actif{background:var(--choisi)}
 button:disabled{opacity:.45}
 /* [STY-07] */
 .fav{display:flex;align-items:center;height:36px;border-radius:var(--r);padding-left:calc(var(--n)*14px)}

@@ -3,6 +3,7 @@ use crate::erreurs::{Erreur, Resultat};
 use crate::protection;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use url::Url;
 
 // [REG-01]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,6 +27,11 @@ pub struct Reglages {
     pub mots_de_passe: bool,
     pub formulaires: bool,
     pub proxy: String,
+    pub pubs: bool,
+    pub cookies: bool,
+    pub proposer: bool,
+    pub exemptes: Vec<String>,
+    pub jamais: Vec<String>,
 }
 
 impl Default for Reglages {
@@ -49,6 +55,11 @@ impl Default for Reglages {
             mots_de_passe: false,
             formulaires: true,
             proxy: String::new(),
+            pubs: true,
+            cookies: true,
+            proposer: true,
+            exemptes: Vec::new(),
+            jamais: Vec::new(),
         }
     }
 }
@@ -73,7 +84,18 @@ impl Reglages {
                 "le proxy s'écrit socks5://adresse:port ou http://adresse:port",
             ));
         }
+        let trop = |l: &[String]| l.len() > 2000 || l.iter().any(|s| s.len() > 300);
+        if trop(&self.exemptes) || trop(&self.jamais) {
+            return Err(Erreur::Reglage("trop de sites"));
+        }
         Ok(())
+    }
+
+    // [REG-06]
+    pub fn exempte(&self, page: &Url) -> bool {
+        let nu = |h: &str| h.strip_prefix("www.").unwrap_or(h).to_owned();
+        page.host_str()
+            .is_some_and(|h| self.exemptes.iter().any(|e| nu(e) == nu(h)))
     }
 
     // [REG-03]

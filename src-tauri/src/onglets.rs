@@ -39,6 +39,11 @@ impl Onglets {
         self.liste.iter_mut().find(|o| o.id == id)
     }
 
+    pub fn adresse(&self, id: u32) -> Option<url::Url> {
+        let o = self.liste.iter().find(|o| o.id == id)?;
+        url::Url::parse(&o.url).ok()
+    }
+
     // [ONG-03]
     pub fn retirer(&mut self, id: u32) -> bool {
         let Some(rang) = self.liste.iter().position(|o| o.id == id) else {

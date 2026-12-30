@@ -1,10 +1,12 @@
 use crate::adresse;
+use crate::bouclier;
 use crate::coffre::{self, Compte};
 use crate::donnees::{Favori, Visite};
 use crate::erreurs::{Erreur, Resultat};
 use crate::maj::{self, Reponse};
-use crate::pages::{self, CADRE, Etat, FENETRE, Instantane, Zone};
+use crate::pages::{self, CADRE, Compteur, Etat, FENETRE, Instantane, Zone};
 use crate::presse;
+use crate::proposition::{self, Offre};
 use crate::protection;
 use crate::reglages::Reglages;
 use crate::reprise::{self, Source};
@@ -179,6 +181,9 @@ pub fn regler(webview: Webview, reglages: Reglages) -> Resultat<bool> {
         for vue in app.webviews().values() {
             protection::regler(vue, &reglages)?;
         }
+    }
+    if reglages.pubs && !avant.pubs {
+        bouclier::demarrer(&app);
     }
     Ok((avant.smartscreen != reglages.smartscreen
         && reglages.smartscreen
@@ -455,4 +460,52 @@ pub fn coffre_remplir(webview: Webview, id: u64) -> Resultat<String> {
         .as_str()
         .unwrap_or("aucun")
         .into())
+}
+
+#[tauri::command(async)]
+pub fn coffre_changer(webview: Webview, ancien: String, nouveau: String) -> Resultat<()> {
+    let (ancien, nouveau) = (Zeroizing::new(ancien), Zeroizing::new(nouveau));
+    garde(&webview)?
+        .state::<Etat>()
+        .coffre
+        .changer(&ancien, &nouveau)
+}
+
+// [CMD-24]
+#[tauri::command(async)]
+pub fn proposition(webview: Webview) -> Resultat<Option<Offre>> {
+    Ok(proposition::offre(&garde(&webview)?.state::<Etat>()))
+}
+
+#[tauri::command(async)]
+pub fn proposition_garder(webview: Webview, compte: String) -> Resultat<()> {
+    proposition::garder(&garde(&webview)?.state::<Etat>(), &compte)
+}
+
+#[tauri::command(async)]
+pub fn proposition_oublier(webview: Webview) -> Resultat<()> {
+    *garde(&webview)?.state::<Etat>().proposition() = None;
+    Ok(())
+}
+
+// [CMD-25]
+#[derive(Serialize)]
+pub struct Etude {
+    hote: String,
+    pret: bool,
+    #[serde(flatten)]
+    compteur: Compteur,
+}
+
+#[tauri::command(async)]
+pub fn bilan(webview: Webview) -> Resultat<Etude> {
+    let app = garde(&webview)?;
+    let id = actif(&app).ok_or(Erreur::Onglet)?;
+    let etat = app.state::<Etat>();
+    let url = etat.lire().onglets.adresse(id).ok_or(Erreur::Onglet)?;
+    Ok(Etude {
+        hote: url.host_str().unwrap_or_default().into(),
+        pret: etat.bouclier.pret(),
+        compteur: etat.compteur(id),
+    })
 }

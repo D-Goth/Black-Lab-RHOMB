@@ -41,6 +41,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "coffre_importer",
         "coffre_ici",
         "coffre_remplir",
+        "coffre_changer",
+        "proposition",
+        "proposition_garder",
+        "proposition_oublier",
+        "bilan",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commandes))?;
     Ok(())

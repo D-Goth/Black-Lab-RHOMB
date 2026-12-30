@@ -80,13 +80,18 @@ const afficher = (nouveau) => {
   $("accueil").hidden = etat.interne !== "accueil";
   $("reglages").hidden = etat.interne !== "reglages";
   $("vers-reglages").classList.toggle("actif", etat.interne === "reglages");
-  if (avant.actif !== etat.actif || avant.interne !== etat.interne) cacherTrousseau();
+  if (avant.actif !== etat.actif || avant.interne !== etat.interne) {
+    cacherTrousseau();
+    cacherEtude();
+    montrerOffre();
+  }
+  marquerBouclier();
   if (avant.interne === "reglages" && etat.interne !== "reglages") {
     fermerSaisies();
     dessinerComptes();
   }
   if (etat.interne === "reglages" && avant.interne !== "reglages") ouvrirCategorie(categorie);
-  for (const id of ["arriere", "avant", "recharger", "detacher", "marquer", "remplir"]) $(id).disabled = !page;
+  for (const id of ["arriere", "avant", "recharger", "detacher", "marquer", "remplir", "bouclier"]) $(id).disabled = !page;
   if (document.activeElement !== $("adresse") || avant.actif !== etat.actif || avant.interne !== etat.interne) {
     $("adresse").value = page && page.url !== "about:blank" ? page.url : "";
   }
@@ -376,7 +381,7 @@ for (const b of document.querySelectorAll("[data-effacer]")) {
 // [UII-22]
 let coffre = { existe: false, ouvert: false, comptes: [] };
 const fermerSaisies = () => {
-  for (const id of ["mot-1", "mot-2", "mot-coffre", "mot-neuf"]) $(id).value = "";
+  for (const id of ["mot-1", "mot-2", "mot-coffre", "mot-neuf", "mot-ancien", "mot-nouveau", "mot-nouveau-2"]) $(id).value = "";
   for (const e of document.querySelectorAll(".etat-coffre")) e.textContent = "";
 };
 const chargerCoffre = async () => {
@@ -468,8 +473,130 @@ formulaire("ouvrir-coffre", ["mot-coffre"], (mot) => invoke("coffre_ouvrir", { m
 formulaire("ajouter-compte", ["site-neuf", "compte-neuf", "mot-neuf"], (site, compte, mot) =>
   invoke("coffre_ajouter", { site, compte, mot }),
 );
+formulaire("changer-principal", ["mot-ancien", "mot-nouveau", "mot-nouveau-2"], async (ancien, nouveau, encore) => {
+  if (nouveau !== encore) throw new Error("Les deux saisies sont différentes.");
+  await invoke("coffre_changer", { ancien, nouveau });
+  dire("Le mot de passe principal est changé.");
+});
 $("cherche-comptes").oninput = dessinerComptes;
 $("verrouiller").onclick = () => demander("coffre_fermer").then(chargerCoffre);
+
+// [UII-25]
+let offre = null;
+const boutons = (...liste) => {
+  const zone = document.createElement("div");
+  zone.className = "choix";
+  for (const [texte, action, classe] of liste) {
+    const b = bouton(classe || "", "", action);
+    b.textContent = texte;
+    zone.append(b);
+  }
+  return zone;
+};
+const phrase = (...bouts) => {
+  const p = document.createElement("p");
+  for (const [i, bout] of bouts.entries()) {
+    const e = i % 2 ? document.createElement("strong") : document.createTextNode(bout);
+    if (i % 2) e.textContent = bout;
+    p.append(e);
+  }
+  return p;
+};
+const saisie = (type, texte, valeur = "") => {
+  const champ = document.createElement("input");
+  champ.className = "champ";
+  champ.type = type;
+  champ.placeholder = texte;
+  champ.setAttribute("aria-label", texte);
+  champ.autocomplete = "off";
+  champ.value = valeur;
+  return champ;
+};
+const montrerOffre = async () => {
+  offre = await demander("proposition");
+  const boite = $("proposition");
+  boite.hidden = !offre || etat.interne !== null || offre.onglet !== etat.actif;
+  if (boite.hidden) return boite.replaceChildren();
+  const oublier = () => demander("proposition_oublier").then(montrerOffre);
+  const titre = phrase(offre.connu ? "Mettre à jour le mot de passe de " : "Enregistrer cette connexion à ", hote(offre.site), offre.connu ? " dans le coffre ?" : " dans le coffre ?");
+  const compte = saisie("text", "Identifiant", offre.compte);
+  const principal = saisie("password", "Mot de passe principal");
+  const garder = async () => {
+    try {
+      if (!offre.ouvert) {
+        titre.textContent = "Un instant…";
+        await invoke("coffre_ouvrir", { mot: principal.value });
+        await chargerCoffre();
+        offre = await invoke("proposition");
+        if (!offre) {
+          dire("Ce compte est déjà dans le coffre.");
+          return montrerOffre();
+        }
+      }
+      await invoke("proposition_garder", { compte: compte.value });
+      dire("C'est enregistré dans le coffre.");
+      chargerCoffre();
+      montrerOffre();
+    } catch (e) {
+      titre.textContent = String(e);
+      principal.value = "";
+    }
+  };
+  const jamais = () => {
+    changer({ jamais: [...new Set([...regles.jamais, offre.site])] });
+    oublier();
+  };
+  boite.replaceChildren(titre, compte);
+  if (!offre.ouvert) boite.append(principal);
+  boite.append(boutons([offre.connu ? "Mettre à jour" : "Enregistrer", garder, "fort"], ["Pas maintenant", oublier]), boutons(["Jamais pour ce site", jamais]));
+  if (!regles.colonne_visible) changer({ colonne_visible: true });
+};
+
+// [UII-26]
+const nu = (h) => h.replace(/^www\./, "");
+const exempte = (h) => regles.exemptes.some((e) => nu(e) === nu(h));
+const marquerBouclier = () => {
+  if (!regles) return;
+  const page = etat.interne ? null : etat.liste.find((o) => o.id === etat.actif);
+  $("bouclier").classList.toggle("coupe", !page || exempte(hote(page.url)) || !(regles.pubs || regles.cookies));
+};
+const cacherEtude = () => {
+  $("etude").hidden = true;
+  $("etude").replaceChildren();
+  $("bouclier").classList.remove("actif");
+};
+const montrerEtude = async () => {
+  const b = await demander("bilan");
+  if (!b) return;
+  const libre = exempte(b.hote);
+  const lignes = [];
+  if (libre) lignes.push(phrase("La protection est coupée sur ", nu(b.hote), "."));
+  else {
+    if (!regles.pubs) lignes.push(phrase("Le blocage des publicités est coupé dans les réglages."));
+    else if (!b.pret) lignes.push(phrase("Les listes de blocage se téléchargent."));
+    else lignes.push(phrase("", compte(b.bloques, "élément bloqué", "éléments bloqués"), " sur cette page."));
+    if (b.cookies) lignes.push(phrase("Les cookies ont été refusés pour vous."));
+  }
+  const basculer = async () => {
+    const autres = regles.exemptes.filter((e) => nu(e) !== nu(b.hote));
+    regles = { ...regles, exemptes: libre ? autres : [...autres, nu(b.hote)] };
+    peindre();
+    await demander("regler", { reglages: regles });
+    cacherEtude();
+    marquerBouclier();
+    demander("recharger");
+  };
+  $("etude").replaceChildren(...lignes, boutons([libre ? "Protéger ce site" : "Couper sur ce site", basculer]));
+  $("etude").hidden = false;
+  $("bouclier").classList.add("actif");
+};
+$("bouclier").onclick = () => {
+  if (!$("etude").hidden) return cacherEtude();
+  if (!regles.colonne_visible) changer({ colonne_visible: true });
+  montrerEtude();
+};
+$("vider-exemptes").onclick = () => changer({ exemptes: [] });
+$("vider-jamais").onclick = () => changer({ jamais: [] });
 
 // [UII-23]
 $("accepter").onchange = () => ($("choisir-csv").disabled = !$("accepter").checked);
@@ -680,6 +807,10 @@ const peindre = () => {
   $("colonne").setAttribute("aria-pressed", regles.colonne_visible);
   $("poignee").setAttribute("aria-valuenow", regles.colonne);
   $("proxy").value = regles.proxy;
+  for (const [id, liste] of [["exemptes", regles.exemptes], ["jamais", regles.jamais.map(hote)]]) {
+    $(`liste-${id}`).textContent = liste.length ? liste.join(", ") : "Aucun.";
+    $(`vider-${id}`).disabled = !liste.length;
+  }
   poser("--rg", `${Math.round(regles.arrondi * 0.85)}px`);
   racine.classList.toggle("pale", pale);
   racine.classList.toggle("net", !regles.verre || matchMedia("(prefers-reduced-transparency:reduce)").matches);
@@ -792,6 +923,7 @@ const demarrer = async () => {
   await listen("colonne", () => $("colonne").click());
   await listen("favori", () => $("marquer").click());
   await listen("categorie", (e) => ouvrirCategorie(e.payload));
+  await listen("proposition", () => montrerOffre());
   await listen("coffre", () => chargerCoffre());
   await listen("maj", (e) => ($("installer").querySelector("span").textContent = `Téléchargement ${e.payload} %`));
   regles = await invoke("reglages");
