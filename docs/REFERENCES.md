@@ -1465,7 +1465,7 @@ fn lire(reponse: &str) -> Resultat<bool> {
 
 ### VID-03
 
-Passe par le protocole de développement de WebView2, avec `userGesture` : un script ordinaire n'a pas le droit de détacher une vidéo. Seul bloc `unsafe` du programme, pour l'appel COM.
+Passe par le protocole de développement de WebView2, avec `userGesture` : un script ordinaire n'a pas le droit de détacher une vidéo. Sert aussi au remplissage du coffre. Bloc `unsafe` pour l'appel COM.
 
 `src-tauri/src/video.rs`
 

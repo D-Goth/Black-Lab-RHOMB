@@ -588,7 +588,6 @@ const chargerSources = async () => {
           const bilan = await invoke("importer", options);
           detail.textContent = `${profil} · ${compte(bilan.favoris, "favori ajouté", "favoris ajoutés")}, ${compte(bilan.visites, "page d'historique lue", "pages d'historique lues")}`;
           chargerFavoris();
-  chargerCoffre();
         } catch (e) {
           detail.textContent = `${profil} · ${e}`;
         }
@@ -802,6 +801,7 @@ const demarrer = async () => {
   ouvrirCategorie(categorie);
   afficher(await invoke("etat"));
   chargerFavoris();
+  chargerCoffre();
   placer(await invoke("place"));
   await chargerPapier();
   if (regles.maj_auto) chercherMaj(false);
