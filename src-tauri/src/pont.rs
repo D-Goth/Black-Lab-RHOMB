@@ -1,8 +1,7 @@
-use crate::erreurs::Resultat;
 use crate::pages::Etat;
 use serde::Deserialize;
 use std::collections::HashSet;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager};
 use url::Url;
 
 #[cfg(windows)]
@@ -429,7 +428,11 @@ mod moteur {
 pub use moteur::installer;
 
 #[cfg(not(windows))]
-pub fn installer(app: &AppHandle, onglet: u32, _vue: &Webview) -> Resultat<()> {
+pub fn installer(
+    app: &AppHandle,
+    onglet: u32,
+    _vue: &tauri::Webview,
+) -> crate::erreurs::Resultat<()> {
     let _ = traiter(app, onglet, "");
     Ok(())
 }
