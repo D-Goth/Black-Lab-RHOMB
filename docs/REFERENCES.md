@@ -854,7 +854,7 @@ Avant de quitter une page, détache la vidéo en cours si le réglage le demande
 `src-tauri/src/pages.rs`
 
 ```rust
-pub fn quitter(app: &AppHandle, vers: Option<u32>) {
+// [PAG-16]
 ```
 
 ### PAG-13
@@ -885,6 +885,16 @@ Exécute un raccourci.
 
 ```rust
 fn agir(app: &AppHandle, action: Action) -> Resultat<()> {
+```
+
+### PAG-16
+
+Exécute une action dans le profil des pages. L'interface vit dans un profil privé séparé : sinon WebView2 proposait d'enregistrer le mot de passe principal du coffre. Sans onglet chargé, une vue vide est ouverte le temps de l'action.
+
+`src-tauri/src/pages.rs`
+
+```rust
+pub fn dans_le_profil(
 ```
 
 ## PRE
@@ -943,7 +953,7 @@ pub fn proxy(texte: &str) -> Option<String> {
 
 ### PRO-04
 
-Demande au moteur d'effacer les données des sites, ou les mots de passe et les saisies.
+Demande au moteur d'effacer les données des sites, ou les mots de passe et les saisies, dans le profil de la vue donnée.
 
 `src-tauri/src/protection.rs`
 

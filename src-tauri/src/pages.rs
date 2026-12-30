@@ -326,7 +326,7 @@ pub fn endormir(app: &AppHandle, id: u32) -> Resultat<()> {
 }
 
 // [PAG-12]
-// [PAG-12]
+// [PAG-16]
 pub fn dans_le_profil(
     app: &AppHandle,
     action: impl FnOnce(&Webview) -> Resultat<()>,
